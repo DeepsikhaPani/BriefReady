@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,10 +12,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
-  title: "BriefReady — AI Project Brief & Requirements Clarification",
+  title: "BriefReady — Project Brief Analysis & Requirements Clarification",
   description:
-    "Transform vague client requests into evidence-linked, structured project briefs and prioritised clarification questions.",
+    "Transform vague client requests into evidence-linked, structured project briefs, prioritised clarification questions, and project-ready checklists.",
 };
 
 export default function RootLayout({
@@ -26,9 +31,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} h-full scroll-smooth antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 font-sans">
+      <body className="min-h-full flex flex-col bg-[#f8f9ff] text-[#0d1c2e] font-sans selection:bg-[#dbe1ff] selection:text-[#00174b]">
         {children}
       </body>
     </html>

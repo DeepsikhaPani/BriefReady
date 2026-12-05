@@ -33,7 +33,6 @@ export function EvidencePanel({
 
     const idx = originalRequest.indexOf(activeEvidence);
     if (idx === -1) {
-      // Never create a false highlight if exact substring isn't found
       return <span>{originalRequest}</span>;
     }
 
@@ -46,7 +45,7 @@ export function EvidencePanel({
         <span>{before}</span>
         <mark
           ref={markRef}
-          className="rounded bg-blue-100 px-1 py-0.5 font-medium text-blue-950 ring-2 ring-blue-400/60"
+          className="rounded bg-[#dbe1ff] px-1 py-0.5 font-medium text-[#00174b] ring-2 ring-[#2563eb]/50"
         >
           {match}
         </mark>
@@ -56,15 +55,17 @@ export function EvidencePanel({
   };
 
   return (
-    <aside className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-xs lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)]">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <FileSearch className="h-4 w-4 text-blue-600" aria-hidden="true" />
+    <aside className="flex flex-col rounded-2xl border border-[#c3c6d7]/70 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]">
+      <div className="flex items-center justify-between gap-2 border-b border-[#c3c6d7]/50 px-4 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eff4ff] text-[#2563eb]">
+            <FileSearch className="h-4 w-4" aria-hidden="true" />
+          </div>
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="font-display text-sm font-semibold text-[#0d1c2e]">
               Original Client Request
             </h2>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[#434655]">
               Unchanged source text • Click any requirement to trace evidence
             </p>
           </div>
@@ -73,7 +74,7 @@ export function EvidencePanel({
           <button
             type="button"
             onClick={onClearHighlight}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#c3c6d7]/70 bg-[#f8f9ff] px-2.5 py-1 text-[11px] font-medium text-[#434655] transition hover:bg-[#eff4ff] hover:text-[#0d1c2e]"
           >
             <X className="h-3 w-3" aria-hidden="true" />
             Clear
@@ -82,7 +83,7 @@ export function EvidencePanel({
       </div>
 
       {activeLabel && activeEvidence && (
-        <div className="border-b border-blue-100 bg-blue-50/70 px-4 py-2 text-xs text-blue-900">
+        <div className="border-b border-[#2563eb]/15 bg-[#eff4ff] px-4 py-2 text-xs text-[#00174b]">
           <span className="font-semibold">Highlighting evidence for:</span>{" "}
           {activeLabel}
         </div>
@@ -101,7 +102,7 @@ export function EvidencePanel({
       )}
 
       <div className="overflow-y-auto p-4">
-        <div className="whitespace-pre-wrap rounded-lg border border-slate-100 bg-slate-50/70 p-3.5 font-mono text-xs leading-relaxed text-slate-800 sm:text-[13px]">
+        <div className="whitespace-pre-wrap rounded-xl border border-[#c3c6d7]/40 bg-[#f8f9ff] p-4 font-mono text-xs leading-relaxed text-[#0d1c2e] sm:text-[13px]">
           {renderHighlightedText()}
         </div>
       </div>
