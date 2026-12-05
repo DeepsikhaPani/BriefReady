@@ -1,0 +1,274 @@
+import {
+  AnalysisResult,
+  AssistantPreferences,
+  ClarificationQuestion,
+  ConfirmedDeliverableItem,
+  EditableProjectBrief,
+  PriorityLevel,
+  RequirementItem,
+  SentEmailRecord,
+  VoiceTurnEntry,
+} from "./analysis";
+
+export type ProjectStatus =
+  | "draft"
+  | "awaiting_review"
+  | "approved"
+  | "changes_requested";
+
+export type SaveState = "saved" | "saving" | "unsaved" | "failed";
+
+export type MoSCoWPriority =
+  | "must_have"
+  | "should_have"
+  | "could_have"
+  | "wont_have";
+
+export type RequirementClassification =
+  | "Functional Requirements"
+  | "Non-Functional Requirements"
+  | "Business Requirements"
+  | "User Requirements"
+  | "Technical Constraints"
+  | "Design Requirements"
+  | "Security Requirements";
+
+export type EpistemicLabel =
+  | "explicitly_stated"
+  | "ai_interpretation"
+  | "suggested_requirement"
+  | "unconfirmed_assumption";
+
+export interface EnhancedRequirementMeta {
+  requirementId: string;
+  classification: RequirementClassification;
+  moscow: MoSCoWPriority;
+  moscowConfirmedByUser: boolean;
+  epistemicLabel: EpistemicLabel;
+  notes: string;
+  rewrittenSuggestion?: string;
+  rewrittenApproved?: boolean;
+  originalStatement?: string;
+}
+
+export interface ContradictionItem {
+  id: string;
+  statementA: string;
+  statementB: string;
+  relatedRequirementIds: string[];
+  explanation: string;
+  potentialImpact: string;
+  suggestedQuestion: string;
+  resolutionStatus: "open" | "resolved" | "dismissed";
+  resolutionNote?: string;
+}
+
+export interface DuplicateGroup {
+  id: string;
+  requirementIds: string[];
+  similarityReason: string;
+  status: "pending" | "merged" | "kept_separate" | "dismissed";
+}
+
+export interface AssumptionItem {
+  id: string;
+  statement: string;
+  classification: EpistemicLabel;
+  relatedRequirementId?: string;
+  rationale: string;
+  confirmed: boolean;
+}
+
+export interface DependencyEdge {
+  id: string;
+  fromRequirementId: string;
+  toRequirementId: string;
+  relationship: string;
+}
+
+export type RiskSeverity = "critical" | "high" | "medium" | "low";
+
+export interface RiskItem {
+  id: string;
+  title: string;
+  category:
+    | "missing_requirements"
+    | "conflicting_decisions"
+    | "unclear_technical_constraints"
+    | "unspecified_integrations"
+    | "unclear_timelines"
+    | "unconfirmed_budget";
+  severity: RiskSeverity;
+  explanation: string;
+  affectedRequirementIds: string[];
+  recommendedClarification: string;
+  status: "open" | "mitigated" | "accepted";
+}
+
+export interface CompletenessBreakdown {
+  overallPercentage: number;
+  confirmedCount: number;
+  unclearCount: number;
+  missingCount: number;
+  unresolvedQuestionsCount: number;
+  openContradictionsCount: number;
+  withAcceptanceCriteriaCount: number;
+  methodologyNote: string;
+  factors: Array<{
+    label: string;
+    score: number;
+    maxScore: number;
+    detail: string;
+  }>;
+}
+
+export type QuestionResolutionStatus =
+  | "open"
+  | "answered"
+  | "deferred"
+  | "not_applicable";
+
+export interface ProposedRequirementUpdate {
+  id: string;
+  questionId: string;
+  targetRequirementId?: string;
+  targetTitle: string;
+  proposedDescription: string;
+  proposedStatus: "confirmed" | "unclear";
+  rationale: string;
+  status: "pending" | "approved" | "rejected";
+}
+
+export interface QuestionStateRecord {
+  questionId: string;
+  status: QuestionResolutionStatus;
+  answer: string;
+  selectedOption?: string;
+  options?: string[];
+  relatedRequirementId?: string;
+  answeredAt?: string;
+  followUpQuestion?: string;
+  proposedUpdate?: ProposedRequirementUpdate;
+}
+
+export type ChecklistTaskStatus =
+  | "todo"
+  | "in_progress"
+  | "completed"
+  | "blocked";
+
+export interface AdvancedChecklistTask {
+  id: string;
+  title: string;
+  description: string;
+  relatedRequirementId?: string;
+  priority: PriorityLevel;
+  status: ChecklistTaskStatus;
+  category: string;
+  dueDate?: string;
+  notes: string;
+  completed: boolean;
+  source: "ai_generated" | "extracted" | "manual";
+  evidence?: string | null;
+  evidenceVerified?: boolean;
+  order: number;
+}
+
+export interface UserStoryItem {
+  id: string;
+  relatedRequirementId: string;
+  role: string;
+  functionality: string;
+  benefit: string;
+  formattedStory: string;
+  acceptanceCriteria: string[];
+  source: "ai_generated" | "manual";
+  verified: boolean;
+}
+
+export interface TestCaseItem {
+  id: string;
+  relatedRequirementId: string;
+  scenario: string;
+  preconditions: string[];
+  steps: string[];
+  expectedResult: string;
+  priority: PriorityLevel;
+  source: "ai_generated" | "manual";
+  verified: boolean;
+}
+
+export interface ChangeHistoryEntry {
+  id: string;
+  timestamp: string;
+  entityType:
+    | "requirement"
+    | "question"
+    | "checklist"
+    | "brief"
+    | "decision"
+    | "project"
+    | "approval";
+  entityId: string;
+  entityLabel: string;
+  action: "added" | "modified" | "removed" | "answered" | "approved" | "status_changed";
+  previousValue?: string;
+  updatedValue?: string;
+  source: "user" | "ai_assistant" | "clarification_sync" | "client_review" | "system";
+  actor: string;
+}
+
+export interface ProjectVersionSnapshot {
+  id: string;
+  versionNumber: number;
+  label: string;
+  createdAt: string;
+  createdBy: string;
+  requirements: RequirementItem[];
+  clarificationQuestions: ClarificationQuestion[];
+  brief: EditableProjectBrief | null;
+  checklistCount: number;
+  resolvedQuestionsCount: number;
+  openContradictionsCount: number;
+}
+
+export interface ClientReviewComment {
+  id: string;
+  targetType: "requirement" | "question" | "general";
+  targetId?: string;
+  author: string;
+  role: "client" | "owner" | "reviewer";
+  comment: string;
+  createdAt: string;
+}
+
+export interface WorkspaceProject {
+  id: string;
+  name: string;
+  description: string;
+  status: ProjectStatus;
+  createdAt: string;
+  updatedAt: string;
+  lastAccessedAt: string;
+  requestText: string;
+  analysis: AnalysisResult | null;
+  editableBrief: EditableProjectBrief | null;
+  confirmedDeliverables: ConfirmedDeliverableItem[];
+  requirementMeta: Record<string, EnhancedRequirementMeta>;
+  contradictions: ContradictionItem[];
+  duplicateGroups: DuplicateGroup[];
+  assumptions: AssumptionItem[];
+  dependencies: DependencyEdge[];
+  risks: RiskItem[];
+  questionStates: Record<string, QuestionStateRecord>;
+  checklistTasks: AdvancedChecklistTask[];
+  userStories: UserStoryItem[];
+  testCases: TestCaseItem[];
+  voiceHistory: VoiceTurnEntry[];
+  assistantPreferences?: AssistantPreferences;
+  sentEmails: SentEmailRecord[];
+  changeHistory: ChangeHistoryEntry[];
+  versions: ProjectVersionSnapshot[];
+  clientComments: ClientReviewComment[];
+  shareToken?: string;
+}
