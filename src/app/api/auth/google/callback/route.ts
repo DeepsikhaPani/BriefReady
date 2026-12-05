@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
 
   if (!code || !state || !savedState || state !== savedState) {
-    return NextResponse.redirect(`${baseUrl}/?gmail=error_state`);
+    return NextResponse.redirect(`${baseUrl}/workspace?gmail=error_state`);
   }
 
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     `${baseUrl}/api/auth/google/callback`;
 
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(`${baseUrl}/?gmail=not_configured`);
+    return NextResponse.redirect(`${baseUrl}/workspace?gmail=not_configured`);
   }
 
   try {
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!tokenRes.ok) {
-      return NextResponse.redirect(`${baseUrl}/?gmail=token_exchange_failed`);
+      return NextResponse.redirect(`${baseUrl}/workspace?gmail=token_exchange_failed`);
     }
 
     const tokenData = await tokenRes.json();
@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     });
 
     const encrypted = encryptSecret(sessionPayload);
-    const response = NextResponse.redirect(`${baseUrl}/?gmail=connected`);
+    const response = NextResponse.redirect(`${baseUrl}/workspace?gmail=connected`);
     response.cookies.delete("br_oauth_state");
     response.cookies.set("br_gmail_session", encrypted, {
       httpOnly: true,
@@ -60,6 +60,6 @@ export async function GET(request: NextRequest) {
     });
     return response;
   } catch {
-    return NextResponse.redirect(`${baseUrl}/?gmail=error`);
+    return NextResponse.redirect(`${baseUrl}/workspace?gmail=error`);
   }
 }
