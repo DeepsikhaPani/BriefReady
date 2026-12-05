@@ -1,18 +1,142 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f8f9ff;
+  --foreground: #0d1c2e;
+  --surface: #f8f9ff;
+  --surface-card: #ffffff;
+  --surface-low: #eff4ff;
+  --primary: #2563eb;
+  --primary-deep: #004ac6;
+  --secondary: #4b41e1;
+  --tertiary: #6a1edb;
+  --border-subtle: #e2e8f0;
+  --border-variant: #c3c6d7;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-geist-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+.font-display {
+  font-family: var(--font-geist-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes orbFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.03);
+  }
+}
+
+@keyframes orbPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes waveBar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes subtlePulse {
+  0%, 100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-up-delay-1 {
+  opacity: 0;
+  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
+}
+
+.animate-fade-up-delay-2 {
+  opacity: 0;
+  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.16s forwards;
+}
+
+.animate-fade-up-delay-3 {
+  opacity: 0;
+  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards;
+}
+
+.orb-float {
+  animation: orbFloat 5s ease-in-out infinite;
+}
+
+.orb-pulse {
+  animation: orbPulse 4s ease-in-out infinite;
+}
+
+.wave-bar {
+  animation: waveBar 1.2s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.wave-bar-active {
+  animation: waveBar 0.55s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.editor-card:focus-within {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), 0 12px 32px -8px rgba(13, 28, 46, 0.08);
+  border-color: #2563eb;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2,
+  .animate-fade-up-delay-3,
+  .orb-float,
+  .orb-pulse,
+  .wave-bar,
+  .wave-bar-active {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
