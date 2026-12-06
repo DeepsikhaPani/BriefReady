@@ -1,17 +1,33 @@
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
-import { LandingSections } from "@/components/landing/LandingSections";
-import { LandingShowcaseAndFaq } from "@/components/landing/LandingShowcaseAndFaq";
+import { MarkupStory } from "@/components/landing/MarkupStory";
+import { ProblemLedger } from "@/components/landing/ProblemLedger";
+import { HowItWorks } from "@/components/landing/HowItWorks";
+import { WhatYouGet } from "@/components/landing/WhatYouGet";
+import { PrivacyAndFaq } from "@/components/landing/PrivacyAndFaq";
+import { FinalCta } from "@/components/landing/FinalCta";
+import { LandingFooter } from "@/components/landing/LandingFooter";
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0d1c2e] dark:bg-slate-950 dark:text-slate-100 transition-colors">
+    <div className="flex min-h-screen flex-col bg-paper text-ink">
+      <a
+        href="#main"
+        className="sr-only z-[60] rounded-[var(--radius-control)] bg-surface px-3 py-2 text-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
       <LandingNavbar />
-      <main className="flex-1">
+      <main id="main" className="flex-1">
         <HeroSection />
-        <LandingSections />
-        <LandingShowcaseAndFaq />
+        <MarkupStory />
+        <ProblemLedger />
+        <HowItWorks />
+        <WhatYouGet />
+        <PrivacyAndFaq />
+        <FinalCta />
       </main>
+      <LandingFooter />
     </div>
   );
 }

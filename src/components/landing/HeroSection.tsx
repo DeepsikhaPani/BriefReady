@@ -1,327 +1,189 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  CheckCircle2,
-  FileText,
-  HelpCircle,
-  Layers,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, CheckSquare, ChevronDown, FileText, HelpCircle, ListChecks } from "lucide-react";
+import { Ridges } from "@/components/landing/Ridges";
+import { SAMPLE_BAKERY_REQUEST } from "@/lib/sample-request";
 
-const QUICK_PRESETS: Record<string, string> = {
-  "Mobile App":
-    "Looking to build an iOS and Android fitness coaching app with workout logging, form-check videos, coach messaging, and push notifications.",
-  "Web Platform":
-    "We need a modern B2B client portal with role-based access, analytics dashboard, Stripe billing, and automated PDF reporting.",
-  "E-Commerce":
-    "Build an online specialty store with product variants, subscription checkout via Stripe, inventory alerts, and order tracking.",
+const PREFILL_KEY = "briefready_prefill_request";
+const WORD = "BRIEFREADY";
+
+/** Sample messages used when the visitor leaves the message box empty. */
+const SAMPLES: Record<string, string> = {
+  Website: SAMPLE_BAKERY_REQUEST,
+  "Mobile app":
+    "Looking to build an iOS and Android fitness coaching app. Users should log daily workouts, watch short form-check videos, and message their assigned coach. We need push notifications for workout reminders and a clean dark-mode-friendly interface.",
+  "Web platform":
+    "We need a modern B2B client portal with role-based access, an analytics dashboard, Stripe billing, and automated PDF reporting. It has to be ready before our next funding round.",
+  "Online store":
+    "We need an online store for our specialty coffee roastery. Customers should be able to browse single-origin beans, select grind size and subscription frequency, and pay via Stripe or Apple Pay. We also need an admin dashboard to manage inventory and shipping labels.",
 };
 
-const SHOWCASE_SLIDES = [
-  [
-    {
-      title: "Evidence-Linked Specs",
-      subtitle: "100% Quote Verified",
-      badge: "Traceability",
-      gradient:
-        "from-sky-500 via-blue-600 to-indigo-900",
-      detail:
-        "Every extracted requirement links directly to exact client statements with zero fabricated claims.",
-    },
-    {
-      title: "Ambiguity & Conflict Radar",
-      subtitle: "Zero Hidden Gaps",
-      badge: "Intelligence",
-      gradient:
-        "from-emerald-500 via-teal-600 to-cyan-900",
-      detail:
-        "Automatically flags vague wording, missing decisions, and contradicting client requirements.",
-    },
-    {
-      title: "SRS, Stories & QA Export",
-      subtitle: "PDF · DOCX · Markdown",
-      badge: "Dev Ready",
-      gradient:
-        "from-amber-500 via-orange-600 to-rose-900",
-      detail:
-        "Generate 15-section SRS documents, user stories, test cases, and shareable client approval links.",
-    },
-  ],
-  [
-    {
-      title: "Interactive Clarifications",
-      subtitle: "Auto-Sync to Brief",
-      badge: "Workflow",
-      gradient:
-        "from-violet-500 via-purple-600 to-indigo-950",
-      detail:
-        "Answer client questions once and review proposed requirement updates before approving.",
-    },
-    {
-      title: "Context-Aware AI Copilot",
-      subtitle: "Voice & Text Assistant",
-      badge: "Gemini AI",
-      gradient:
-        "from-blue-500 via-indigo-600 to-slate-900",
-      detail:
-        "Extract confirmed decisions from conversations and generate actionable checklist tasks.",
-    },
-    {
-      title: "Version History & Sign-Off",
-      subtitle: "Full Audit Trail",
-      badge: "Governance",
-      gradient:
-        "from-teal-500 via-emerald-600 to-slate-900",
-      detail:
-        "Compare snapshots, analyze change impact, and collect client approval via secure links.",
-    },
-  ],
-] as const;
+const OUTPUTS = [
+  { icon: ListChecks, label: "Evidence-linked requirements" },
+  { icon: HelpCircle, label: "Clarification questions" },
+  { icon: CheckSquare, label: "Deliverables checklist" },
+  { icon: FileText, label: "15-section SRS export" },
+];
 
 export function HeroSection() {
   const router = useRouter();
-  const [preset, setPreset] = useState<string>("Mobile App");
-  const [quickIdea, setQuickIdea] = useState<string>("");
-  const [slideIdx, setSlideIdx] = useState<number>(0);
+  const heroRef = useRef<HTMLElement>(null);
+  const [projectType, setProjectType] = useState<keyof typeof SAMPLES>("Website");
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleQuickAnalyze = (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = quickIdea.trim() || QUICK_PRESETS[preset];
+  // Scroll-driven depth: publish how far the hero has scrolled away as --p (0 to 1).
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const update = () => {
+      const progress = Math.min(1, Math.max(0, window.scrollY / Math.max(1, hero.offsetHeight)));
+      hero.style.setProperty("--p", progress.toFixed(4));
+    };
+    // Scroll events already fire at most once per frame, so updating here is cheap.
+    const onScroll = update;
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  const submit = () => {
+    const text = message.trim() || SAMPLES[projectType];
+    setSubmitting(true);
     try {
-      window.sessionStorage.setItem("briefready_prefill_request", text);
+      window.sessionStorage.setItem(PREFILL_KEY, text);
     } catch {
-      // Ignore storage errors
+      // Storage can be blocked; the workspace still opens.
     }
     router.push("/workspace");
   };
 
-  const activeCards = SHOWCASE_SLIDES[slideIdx];
-
   return (
-    <>
-      {/* TOP ATMOSPHERIC HERO (Triplio-inspired layout adapted for BriefReady) */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#0b4ea2] via-[#133b7a] to-[#081c3f] pt-24 pb-12 text-white sm:pt-28 sm:pb-16">
-        {/* Atmospheric radial glow */}
+    <section
+      id="hero"
+      ref={heroRef}
+      aria-labelledby="hero-heading"
+      className="relative isolate overflow-hidden bg-[var(--hero-deep)] text-white"
+    >
+      {/* Horizon: the wordmark rises from behind the ridges, then sinks back as you scroll. */}
+      <div className="hero-sky relative h-[clamp(300px,46vw,600px)] pt-16">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-10 mx-auto h-80 max-w-4xl rounded-full bg-sky-300/20 blur-3xl"
-        />
-
-        {/* Massive Display Wordmark behind geometric horizon */}
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-8">
-          <div className="relative flex min-h-[210px] items-center justify-center overflow-hidden sm:min-h-[290px] lg:min-h-[340px]">
-            <h1
-              aria-label="BriefReady"
-              className="select-none text-center font-display text-[15vw] font-extrabold uppercase leading-none tracking-[-0.04em] text-white/95 sm:text-[13vw] lg:text-[156px]"
-            >
-              BRIEFREADY
-            </h1>
-
-            {/* Layered Mountain/Prism Horizon SVG Silhouette for depth */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 1440 260"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full sm:h-48 lg:h-56"
-            >
-              <defs>
-                <linearGradient id="ridgeBack" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#1e56a0" stopOpacity="0.85" />
-                  <stop offset="100%" stopColor="#0a2351" stopOpacity="0.98" />
-                </linearGradient>
-                <linearGradient id="ridgeFront" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#143a73" stopOpacity="0.92" />
-                  <stop offset="100%" stopColor="#081c3f" stopOpacity="1" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M0,180 L180,95 L340,145 L520,55 L700,140 L920,65 L1120,130 L1300,75 L1440,135 L1440,260 L0,260 Z"
-                fill="url(#ridgeBack)"
-              />
-              <path
-                d="M0,210 L220,130 L420,185 L640,105 L860,175 L1080,115 L1260,170 L1440,120 L1440,260 L0,260 Z"
-                fill="url(#ridgeFront)"
-              />
-            </svg>
-          </div>
-
-          {/* Lower Hero Row: Subheadline Left + Floating White Pill Launcher Right */}
-          <div className="relative z-10 mt-4 grid items-center gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl lg:text-[34px]">
-                Turn Vague Requests Into Build-Ready Specs.
-              </h2>
-            </div>
-
-            <form
-              onSubmit={handleQuickAnalyze}
-              className="lg:col-span-7 flex flex-col gap-2 rounded-2xl bg-white p-2 text-[#0d1c2e] shadow-2xl sm:flex-row sm:items-center sm:rounded-full sm:p-2 sm:pl-5 dark:bg-slate-900 dark:text-white"
-            >
-              <div className="flex flex-1 flex-col gap-0.5 border-b border-slate-200 pb-2 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4 dark:border-slate-700">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
-                  Project Type
-                </span>
-                <select
-                  aria-label="Project type preset"
-                  value={preset}
-                  onChange={(e) => setPreset(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-[#0d1c2e] focus:outline-none dark:text-white"
-                >
-                  {Object.keys(QUICK_PRESETS).map((key) => (
-                    <option key={key} value={key} className="text-[#0d1c2e]">
-                      {key}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex-[1.6] px-1 sm:px-3">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
-                  Client Brief / Idea
-                </span>
-                <input
-                  type="text"
-                  value={quickIdea}
-                  onChange={(e) => setQuickIdea(e.target.value)}
-                  placeholder="Paste a rough idea or leave blank for sample..."
-                  aria-label="Client brief or idea"
-                  className="w-full bg-transparent text-xs font-medium text-[#0d1c2e] placeholder:text-[#94a3b8] focus:outline-none dark:text-white"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0d1c2e] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#1e293b] sm:rounded-full dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8]"
-              >
-                <span>Analyze Now</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </form>
-          </div>
-
-          {/* Bottom Hero Meta Strip */}
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-6 text-xs text-white/80">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="font-semibold text-white">
-                15+ SRS Sections Included
+          className="parallax absolute inset-x-0 top-[30%] flex justify-center px-3 select-none sm:top-[29%]"
+          style={{ "--shift": "190px", opacity: "calc(1 - var(--p, 0) * 1.4)" } as React.CSSProperties}
+        >
+          <span className="font-display text-[clamp(3.6rem,14.6vw,13rem)] leading-[0.82] font-bold tracking-[-0.05em] whitespace-nowrap text-white">
+            {WORD.split("").map((letter, i) => (
+              <span key={i} className="hero-letter" style={{ "--i": i } as React.CSSProperties}>
+                {letter}
               </span>
-              <div className="flex items-center gap-2">
-                {[Sparkles, CheckCircle2, HelpCircle, FileText].map(
-                  (Icon, i) => (
-                    <span
-                      key={i}
-                      className="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-white/10"
-                    >
-                      <Icon className="h-3.5 w-3.5 text-white" aria-hidden="true" />
-                    </span>
-                  )
-                )}
-              </div>
-            </div>
-            <p className="max-w-md text-xs leading-relaxed text-white/75">
-              Transform scattered client messages, emails, and voice notes into
-              evidence-linked requirements, clarification questions, and
-              development-ready specs.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* SECOND SECTION: 3-CARD CAPABILITY SHOWCASE (Triplio Destination Grid style) */}
-      <section className="bg-white py-14 sm:py-20 dark:bg-slate-950">
-        <div className="mx-auto max-w-7xl px-4 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-[#f8f9ff] px-3 py-1 text-[11px] font-semibold text-[#2563eb] dark:border-slate-800 dark:bg-slate-900 dark:text-blue-400">
-                <Layers className="h-3 w-3" />
-                Our Capabilities
-              </span>
-              <h2 className="mt-3 max-w-xl font-display text-3xl font-bold tracking-tight text-[#0d1c2e] sm:text-4xl dark:text-white">
-                Your Journey to Clear Requirements Begins Here
-              </h2>
-            </div>
-
-            <Link
-              href="/workspace"
-              className="inline-flex items-center gap-2 rounded-full border border-[#c3c6d7] bg-white px-4 py-2 text-xs font-semibold text-[#0d1c2e] transition hover:bg-[#f8f9ff] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            >
-              <span>Explore Workspace</span>
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0d1c2e] text-white dark:bg-[#2563eb]">
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-            </Link>
-          </div>
-
-          {/* 3 Tall Rounded Visual Cards */}
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {activeCards.map((card) => (
-              <Link
-                key={card.title}
-                href="/workspace"
-                className={`group relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br ${card.gradient} p-6 text-white shadow-lg transition-transform duration-300 hover:-translate-y-1`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-semibold backdrop-blur-sm">
-                    {card.badge}
-                  </span>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#0d1c2e] shadow-sm transition-transform group-hover:scale-110">
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                </div>
-
-                <div className="mt-12 space-y-2">
-                  <p className="text-xs leading-relaxed text-white/85">
-                    {card.detail}
-                  </p>
-                  <div className="pt-2 border-t border-white/20">
-                    <h3 className="text-lg font-bold tracking-tight">
-                      {card.title}
-                    </h3>
-                    <p className="text-xs font-medium text-white/80">
-                      {card.subtitle}
-                    </p>
-                  </div>
-                </div>
-              </Link>
             ))}
-          </div>
-
-          {/* Carousel Controls */}
-          <div className="mt-8 flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() =>
-                setSlideIdx((i) =>
-                  (i - 1 + SHOWCASE_SLIDES.length) % SHOWCASE_SLIDES.length
-                )
-              }
-              aria-label="Previous capabilities"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e8f0] bg-white text-[#0d1c2e] transition hover:bg-[#eff4ff] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-            <span className="text-xs font-medium text-[#64748b] dark:text-slate-400">
-              {slideIdx + 1} / {SHOWCASE_SLIDES.length}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                setSlideIdx((i) => (i + 1) % SHOWCASE_SLIDES.length)
-              }
-              aria-label="Next capabilities"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e8f0] bg-white text-[#0d1c2e] transition hover:bg-[#eff4ff] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            >
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
+          </span>
         </div>
-      </section>
-    </>
+        <Ridges className="h-[64%]" />
+      </div>
+
+      <div className="relative mx-auto w-full max-w-7xl px-5 pb-12 sm:px-8 lg:pb-16">
+        <div className="grid items-center gap-8 xl:grid-cols-12 xl:gap-10">
+          <h1
+            id="hero-heading"
+            className="hero-fade text-[clamp(2rem,3.7vw,3.1rem)] leading-[1.06] font-semibold tracking-[-0.03em] text-balance xl:col-span-5"
+            style={{ "--d": "0.85s" } as React.CSSProperties}
+          >
+            Turn vague client requests into build-ready specs.
+          </h1>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+            className="hero-fade flex flex-col gap-1 rounded-2xl border border-white/12 bg-[#06122e]/80 p-2 shadow-[0_24px_60px_-20px_rgb(2_8_24/0.7)] sm:flex-row sm:items-center sm:rounded-full sm:p-2 sm:pl-3 xl:col-span-7"
+            style={{ "--d": "1s" } as React.CSSProperties}
+          >
+            <label className="relative flex flex-col rounded-xl px-3 py-2 transition-colors focus-within:bg-white/6 sm:w-40 sm:shrink-0 sm:rounded-full sm:py-1.5 sm:pl-4">
+              <span className="text-[12px] font-medium text-[var(--hero-muted)]">Project type</span>
+              <select
+                value={projectType}
+                onChange={(e) => setProjectType(e.target.value as keyof typeof SAMPLES)}
+                className="appearance-none bg-transparent pr-6 text-[15px] font-semibold text-white focus:outline-none"
+              >
+                {Object.keys(SAMPLES).map((key) => (
+                  <option key={key} value={key} className="bg-[#06122e] text-white">
+                    {key}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 bottom-2.5 h-4 w-4 text-white/70 sm:bottom-2"
+                aria-hidden="true"
+              />
+            </label>
+
+            <span className="hidden h-9 w-px shrink-0 bg-white/15 sm:block" aria-hidden="true" />
+
+            <label className="flex min-w-0 flex-1 flex-col rounded-xl px-3 py-2 transition-colors focus-within:bg-white/6 sm:rounded-full sm:py-1.5 sm:pl-4">
+              <span className="text-[12px] font-medium text-[var(--hero-muted)]">Client message</span>
+              <textarea
+                rows={1}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+                maxLength={15000}
+                placeholder="Paste it, or leave blank for a sample"
+                className="max-h-28 resize-none bg-transparent text-[15px] leading-snug text-white [field-sizing:content] placeholder:text-white/55 focus:outline-none"
+              />
+            </label>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="group inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2f6bff] px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#4a7fff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-70 sm:rounded-full"
+            >
+              {submitting ? "Opening workspace" : message.trim() ? "Analyze now" : "Try the sample"}
+              <ArrowRight
+                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </button>
+          </form>
+        </div>
+
+        <div
+          className="hero-fade mt-12 flex flex-col gap-6 border-t border-[var(--hero-line)] pt-6 md:flex-row md:items-center md:justify-between"
+          style={{ "--d": "1.15s" } as React.CSSProperties}
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="text-[15px] font-semibold">What you get</span>
+            <ul className="flex items-center gap-2">
+              {OUTPUTS.map(({ icon: Icon, label }) => (
+                <li
+                  key={label}
+                  title={label}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/6 text-white transition-colors hover:bg-white/14"
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only">{label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="max-w-[44ch] text-[15px] leading-relaxed text-[var(--hero-muted)]">
+            Paste an email, chat or call notes. BriefReady quotes the line behind every requirement, flags what&apos;s
+            vague or missing, and writes the questions to send back.
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }

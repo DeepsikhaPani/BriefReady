@@ -1,115 +1,141 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, FileText, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme/ThemeProvider";
+import { ButtonLink } from "@/components/ui/Button";
+import { Wordmark } from "@/components/landing/Wordmark";
+import { NAV_LINKS } from "@/components/landing/nav-links";
+import { NavAccountLink } from "@/components/landing/AccountAware";
 
-const NAV_LINKS = [
-  { label: "Home", href: "#" },
-  { label: "Features", href: "#features" },
-  { label: "How It Works", href: "#how-it-works" },
-  { label: "FAQ", href: "#faq" },
-] as const;
 
 export function LandingNavbar() {
   const [scrolled, setScrolled] = useState(false);
+  const [onHero, setOnHero] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 8);
+      const hero = document.getElementById("hero");
+      setOnHero(hero ? hero.getBoundingClientRect().bottom > 64 : false);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Mobile menu: Escape closes, Tab stays inside the open menu.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const menu = menuRef.current;
+    menu?.querySelector<HTMLElement>("a,button")?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        toggleRef.current?.focus();
+        return;
+      }
+      if (e.key !== "Tab" || !menu) return;
+      const items = Array.from(menu.querySelectorAll<HTMLElement>("a,button"));
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
+
+  const inverse = onHero && !mobileOpen;
+
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "border-b border-white/15 bg-[#0a2351]/90 backdrop-blur-md shadow-lg dark:bg-slate-950/90"
-          : "bg-transparent"
+      className={`fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color] duration-300 ${
+        inverse
+          ? scrolled
+            ? "border-white/10 bg-[var(--hero-top)]/85"
+            : "border-transparent bg-transparent"
+          : "border-rule bg-paper"
       }`}
     >
-      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-8">
-        {/* Left Brand */}
-        <Link href="/" className="group flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-sm transition-transform group-hover:scale-105">
-            <FileText className="h-[18px] w-[18px]" aria-hidden="true" />
-          </div>
-          <span className="font-display text-lg font-bold tracking-tight text-white">
-            briefready
-          </span>
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+        <Link href="/" aria-label="BriefReady home" className="rounded-[var(--radius-control)]">
+          <Wordmark tone={inverse ? "inverse" : "ink"} />
         </Link>
 
-        {/* Center Nav Links */}
-        <nav
-          aria-label="Landing page navigation"
-          className="hidden items-center gap-7 md:flex"
-        >
+        <nav aria-label="Page sections" className="hidden items-center gap-1 md:flex">
           {NAV_LINKS.map((item) => (
             <a
-              key={item.label}
+              key={item.href}
               href={item.href}
-              className="text-xs font-medium text-white/80 transition-colors hover:text-white"
+              className={`rounded-[var(--radius-control)] px-3 py-2 text-[15px] transition-colors ${
+                inverse ? "text-white/80 hover:text-white" : "text-graphite hover:text-ink"
+              }`}
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        {/* Right Controls: Single Theme Toggle + Outlined Pill CTA */}
-        <div className="flex items-center gap-2.5">
-          <ThemeSwitcher compact />
-
-          <Link
-            href="/workspace"
-            className="hidden items-center gap-2 rounded-full border border-white/40 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 sm:inline-flex"
-          >
-            <span>Open Workspace</span>
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0a2351]">
-              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-            </span>
-          </Link>
-
+        <div className="flex items-center gap-1.5">
+          <ThemeSwitcher compact tone={inverse ? "inverse" : "default"} />
+          <NavAccountLink inverse={inverse} className="hidden sm:inline-flex" />
+          {inverse ? (
+            <Link
+              href="/workspace"
+              className="hidden h-9 items-center rounded-full border border-white/35 px-4 text-[14px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:inline-flex"
+            >
+              Open workspace
+            </Link>
+          ) : (
+            <ButtonLink href="/workspace" variant="secondary" size="sm" className="hidden sm:inline-flex">
+              Open workspace
+            </ButtonLink>
+          )}
           <button
+            ref={toggleRef}
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/10 text-white md:hidden"
+            aria-controls="mobile-menu"
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] md:hidden ${
+              inverse ? "text-white hover:bg-white/10" : "text-ink hover:bg-sunk"
+            }`}
           >
-            {mobileOpen ? (
-              <X className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Menu className="h-4 w-4" aria-hidden="true" />
-            )}
+            {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
           </button>
         </div>
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-white/15 bg-[#0a2351]/95 px-4 py-4 backdrop-blur-md md:hidden">
-          <div className="flex flex-col gap-3">
+        <div ref={menuRef} id="mobile-menu" className="border-t border-rule bg-paper px-5 pb-5 md:hidden">
+          <nav aria-label="Page sections" className="flex flex-col py-2">
             {NAV_LINKS.map((item) => (
               <a
-                key={item.label}
+                key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="text-sm font-medium text-white/90"
+                className="border-b border-rule py-3 text-[17px] text-ink last:border-b-0"
               >
                 {item.label}
               </a>
             ))}
-            <Link
-              href="/workspace"
-              onClick={() => setMobileOpen(false)}
-              className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#0a2351]"
-            >
-              Open Workspace
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          </nav>
+          <ButtonLink href="/workspace" className="w-full" onClick={() => setMobileOpen(false)}>
+            Open workspace
+          </ButtonLink>
+          <NavAccountLink inverse={false} className="mt-2 flex w-full justify-center" />
         </div>
       )}
     </header>
