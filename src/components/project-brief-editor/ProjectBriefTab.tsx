@@ -143,11 +143,11 @@ export function ProjectBriefTab({
     const field = brief[key];
     const isEmpty = field.value.trim().length === 0;
     return (
-      <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="space-y-1.5 rounded-xl border border-rule bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label
             htmlFor={`brief-${key}`}
-            className="text-xs font-bold uppercase tracking-wider text-slate-600"
+            className="text-xs font-bold text-graphite"
           >
             {label}
           </label>
@@ -161,7 +161,7 @@ export function ProjectBriefTab({
                 type="button"
                 onClick={() => revertTextField(key)}
                 title="Revert to original extracted value"
-                className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 rounded border border-rule px-2 py-0.5 text-[12px] text-graphite hover:bg-sunk"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 Revert
@@ -177,7 +177,7 @@ export function ProjectBriefTab({
             value={field.value}
             onChange={(e) => updateTextField(key, e.target.value)}
             placeholder="To be confirmed"
-            className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full rounded-lg border border-rule bg-sunk/50 px-3 py-2 text-sm text-ink focus:border-action focus:bg-surface focus:outline-none focus:ring-2 focus:ring-action/20"
           />
         ) : (
           <input
@@ -186,12 +186,12 @@ export function ProjectBriefTab({
             value={field.value}
             onChange={(e) => updateTextField(key, e.target.value)}
             placeholder="To be confirmed"
-            className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full rounded-lg border border-rule bg-sunk/50 px-3 py-2 text-sm text-ink focus:border-action focus:bg-surface focus:outline-none focus:ring-2 focus:ring-action/20"
           />
         )}
 
         {isEmpty && (
-          <p className="text-[11px] text-amber-700">
+          <p className="text-[12px] text-unclear">
             Field is empty — consider marking as &ldquo;To be confirmed&rdquo; before sharing.
           </p>
         )}
@@ -206,23 +206,23 @@ export function ProjectBriefTab({
   ) => {
     const items = brief[key];
     return (
-      <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="space-y-2.5 rounded-xl border border-rule bg-surface p-4">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          <h4 className="text-xs font-bold text-graphite">
             {label} ({items.length})
           </h4>
           <button
             type="button"
             onClick={() => addListItem(key)}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center gap-1 rounded-md border border-rule bg-sunk px-2.5 py-1 text-xs font-medium text-graphite hover:bg-sunk"
           >
-            <Plus className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-            Add Item
+            <Plus className="h-3.5 w-3.5 text-action" aria-hidden="true" />
+            Add item
           </button>
         </div>
 
         {items.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2.5 text-xs italic text-slate-500">
+          <p className="rounded-lg border border-dashed border-rule bg-sunk px-3 py-2.5 text-xs italic text-graphite">
             {emptyText}
           </p>
         ) : (
@@ -230,7 +230,7 @@ export function ProjectBriefTab({
             {items.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50/50 p-2.5"
+                className="flex flex-col gap-1.5 rounded-lg border border-rule bg-sunk/50 p-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <ProvenanceBadge
@@ -241,7 +241,7 @@ export function ProjectBriefTab({
                     type="button"
                     onClick={() => removeListItem(key, item.id)}
                     aria-label="Remove item"
-                    className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="rounded p-1 text-graphite hover:bg-missing-wash hover:text-missing"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -251,7 +251,7 @@ export function ProjectBriefTab({
                   value={item.text}
                   onChange={(e) => updateListItem(key, item.id, e.target.value)}
                   placeholder="Enter item details..."
-                  className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="w-full rounded border border-rule bg-surface px-2.5 py-1.5 text-sm text-ink focus:border-action focus:outline-none focus:ring-2 focus:ring-action/20"
                 />
               </div>
             ))}
@@ -264,14 +264,14 @@ export function ProjectBriefTab({
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rule bg-surface p-4">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">
-            Consistency-Aware Project Brief
+          <h3 className="text-sm font-semibold text-ink">
+            Project brief
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-graphite">
             Grounded in confirmed facts only. Manual edits are clearly tagged as{" "}
-            <span className="font-medium text-blue-700">User-Edited</span>.
+            <span className="font-medium text-action">User-Edited</span>.
           </p>
         </div>
 
@@ -279,17 +279,17 @@ export function ProjectBriefTab({
           <button
             type="button"
             onClick={() => setPreviewMode(!previewMode)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
           >
             {previewMode ? (
               <>
-                <PenLine className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                Edit Brief
+                <PenLine className="h-3.5 w-3.5 text-action" aria-hidden="true" />
+                Edit brief
               </>
             ) : (
               <>
-                <Eye className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                Live Preview
+                <Eye className="h-3.5 w-3.5 text-action" aria-hidden="true" />
+                Preview
               </>
             )}
           </button>
@@ -297,10 +297,10 @@ export function ProjectBriefTab({
           <button
             type="button"
             onClick={handleCopyBrief}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-sunk px-3 py-1.5 text-xs font-semibold text-graphite hover:bg-sunk"
           >
-            <Copy className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-            Copy Brief
+            <Copy className="h-3.5 w-3.5 text-action" aria-hidden="true" />
+            Copy brief
           </button>
 
           <button
@@ -308,7 +308,7 @@ export function ProjectBriefTab({
             onClick={() =>
               downloadTextFile(`${safeSlug || "brief"}.md`, formatBriefMarkdown(brief))
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Download .md
@@ -319,7 +319,7 @@ export function ProjectBriefTab({
             onClick={() =>
               downloadTextFile(`${safeSlug || "brief"}.txt`, formatBriefText(brief))
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             .txt
@@ -328,8 +328,8 @@ export function ProjectBriefTab({
       </div>
 
       {previewMode ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-800">
+        <div className="rounded-xl border border-rule bg-surface p-6">
+          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-ink">
             {formatBriefMarkdown(brief)}
           </pre>
         </div>

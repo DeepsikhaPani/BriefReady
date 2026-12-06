@@ -7,7 +7,6 @@ import {
   HelpCircle,
   RotateCcw,
   Slash,
-  Sparkles,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
@@ -129,9 +128,9 @@ export function InteractiveQuestionsPanel({
 
   if (questions.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#c3c6d7] bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
-        <HelpCircle className="mx-auto h-8 w-8 text-[#64748b]" />
-        <p className="mt-2 text-sm font-medium text-[#434655] dark:text-slate-300">
+      <div className="rounded-2xl border border-dashed border-rule-strong bg-surface p-10 text-center">
+        <HelpCircle className="mx-auto h-8 w-8 text-graphite" />
+        <p className="mt-2 text-sm font-medium text-graphite">
           No clarification questions yet. Run an analysis to generate prioritized
           questions.
         </p>
@@ -141,12 +140,12 @@ export function InteractiveQuestionsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e2e8f0] bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rule bg-surface p-4">
         <div>
-          <h2 className="text-sm font-bold text-[#0d1c2e] dark:text-white">
-            Interactive Clarification System
+          <h2 className="text-sm font-bold text-ink">
+            Questions for the client
           </h2>
-          <p className="text-xs text-[#434655] dark:text-slate-400">
+          <p className="text-xs text-graphite">
             Answer questions to generate proposed requirement updates. Confirmed
             Brief &amp; Checklist records only update after your approval.
           </p>
@@ -167,8 +166,8 @@ export function InteractiveQuestionsPanel({
               onClick={() => setFilter(key)}
               className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                 filter === key
-                  ? "bg-[#2563eb] text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                  ? "bg-action text-action-ink"
+                  : "bg-sunk text-graphite hover:bg-rule-strong"
               }`}
             >
               {label}
@@ -189,48 +188,48 @@ export function InteractiveQuestionsPanel({
           return (
             <div
               key={q.id}
-              className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+              className="rounded-2xl border border-rule bg-surface p-5"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${
                         q.priority === "high"
-                          ? "bg-rose-50 text-rose-700"
+                          ? "bg-missing-wash text-missing"
                           : q.priority === "medium"
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-slate-100 text-slate-700"
+                          ? "bg-unclear-wash text-unclear"
+                          : "bg-sunk text-graphite"
                       }`}
                     >
                       {q.priority}
                     </span>
-                    <span className="text-xs font-medium text-[#2563eb]">
+                    <span className="text-xs font-medium text-action">
                       {q.impactArea}
                     </span>
                     {related && (
-                      <span className="text-[11px] text-[#64748b]">
+                      <span className="text-[12px] text-graphite">
                         Related: {related.id} ({related.title})
                       </span>
                     )}
                   </div>
-                  <h3 className="text-sm font-bold text-[#0d1c2e] dark:text-white">
+                  <h3 className="text-sm font-bold text-ink">
                     {q.question}
                   </h3>
-                  <p className="text-xs text-[#434655] dark:text-slate-400">
+                  <p className="text-xs text-graphite">
                     <strong>Why it matters:</strong> {q.whyItMatters}
                   </p>
                 </div>
 
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                  className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                     status === "answered"
-                      ? "bg-emerald-50 text-emerald-700"
+                      ? "bg-confirmed-wash text-confirmed"
                       : status === "deferred"
-                      ? "bg-amber-50 text-amber-800"
+                      ? "bg-unclear-wash text-unclear"
                       : status === "not_applicable"
-                      ? "bg-slate-100 text-slate-600"
-                      : "bg-blue-50 text-blue-700"
+                      ? "bg-sunk text-graphite"
+                      : "bg-action-soft text-action"
                   }`}
                 >
                   {status.replace("_", " ")}
@@ -246,7 +245,7 @@ export function InteractiveQuestionsPanel({
                       onClick={() =>
                         setDraftAnswers((prev) => ({ ...prev, [q.id]: opt }))
                       }
-                      className="rounded-full border border-[#c3c6d7] bg-[#f8f9ff] px-2.5 py-1 text-xs text-[#0d1c2e] hover:border-[#2563eb] hover:bg-[#eff4ff] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="rounded-full border border-rule-strong bg-sunk px-2.5 py-1 text-xs text-ink hover:border-action hover:bg-sunk"
                     >
                       {opt}
                     </button>
@@ -266,14 +265,14 @@ export function InteractiveQuestionsPanel({
                   }
                   placeholder="Enter client answer or decision..."
                   aria-label={`Answer for ${q.question}`}
-                  className="flex-1 rounded-xl border border-[#c3c6d7] px-3 py-2 text-xs text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="flex-1 rounded-xl border border-rule-strong px-3 py-2 text-xs text-ink focus:border-action focus:outline-none"
                 />
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     disabled={!currentDraft.trim()}
                     onClick={() => handleMarkAnswered(q)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#2563eb] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1d4ed8] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-xl bg-action px-3 py-2 text-xs font-semibold text-action-ink hover:bg-action-hover disabled:opacity-40"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Answer
@@ -289,7 +288,7 @@ export function InteractiveQuestionsPanel({
                             answer: currentDraft,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#c3c6d7] px-2.5 py-2 text-xs font-medium text-[#434655] hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-rule-strong px-2.5 py-2 text-xs font-medium text-graphite hover:bg-sunk"
                       >
                         <Clock className="h-3.5 w-3.5" />
                         Defer
@@ -303,7 +302,7 @@ export function InteractiveQuestionsPanel({
                             answer: currentDraft,
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#c3c6d7] px-2.5 py-2 text-xs font-medium text-[#434655] hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-rule-strong px-2.5 py-2 text-xs font-medium text-graphite hover:bg-sunk"
                       >
                         <Slash className="h-3.5 w-3.5" />
                         N/A
@@ -319,7 +318,7 @@ export function InteractiveQuestionsPanel({
                           answer: state?.answer ?? "",
                         })
                       }
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#c3c6d7] px-2.5 py-2 text-xs font-medium text-[#0d1c2e] hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 rounded-xl border border-rule-strong px-2.5 py-2 text-xs font-medium text-ink hover:bg-sunk"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       Reopen
@@ -329,23 +328,22 @@ export function InteractiveQuestionsPanel({
               </div>
 
               {state?.followUpQuestion && (
-                <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="mt-3 rounded-xl border border-unclear/35 bg-unclear-wash p-3 text-xs text-unclear">
                   <strong>Follow-up needed:</strong> {state.followUpQuestion}
                 </div>
               )}
 
               {state?.proposedUpdate &&
                 state.proposedUpdate.status === "pending" && (
-                  <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs">
-                    <div className="flex items-center gap-1.5 font-bold text-indigo-900">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Proposed Sync Update for &ldquo;
+                  <div className="mt-3 rounded-xl border border-action bg-action-soft/70 p-3.5 text-xs">
+                    <div className="flex items-center gap-1.5 font-bold text-ink">
+                      Proposed brief update for &ldquo;
                       {state.proposedUpdate.targetTitle}&rdquo;
                     </div>
-                    <p className="mt-1 text-indigo-950">
+                    <p className="mt-1 text-ink">
                       {state.proposedUpdate.proposedDescription}
                     </p>
-                    <p className="mt-1 text-[11px] text-indigo-700">
+                    <p className="mt-1 text-[12px] text-action">
                       {state.proposedUpdate.rationale}
                     </p>
                     <div className="mt-2.5 flex gap-2">
@@ -354,18 +352,18 @@ export function InteractiveQuestionsPanel({
                         onClick={() =>
                           onApproveProposal(state.proposedUpdate!)
                         }
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                        className="inline-flex items-center gap-1 rounded-lg bg-confirmed px-3 py-1.5 font-semibold text-action-ink hover:bg-confirmed"
                       >
                         <ThumbsUp className="h-3.5 w-3.5" />
-                        Approve &amp; Sync Brief
+                        Approve and update brief
                       </button>
                       <button
                         type="button"
                         onClick={() => onRejectProposal(q.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 font-medium text-indigo-900"
+                        className="inline-flex items-center gap-1 rounded-lg border border-action bg-surface px-3 py-1.5 font-medium text-ink"
                       >
                         <ThumbsDown className="h-3.5 w-3.5" />
-                        Reject Proposal
+                        Reject proposal
                       </button>
                     </div>
                   </div>

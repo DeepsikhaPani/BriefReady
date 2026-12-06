@@ -60,14 +60,14 @@ export function ChangeHistoryTab({
   return (
     <div className="space-y-6">
       {/* Version Snapshots & Comparison */}
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-2xl border border-rule bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-[#0d1c2e] dark:text-white">
-              <GitCompare className="h-4 w-4 text-[#2563eb]" />
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <GitCompare className="h-4 w-4 text-action" />
               Version Snapshots &amp; Comparison ({project.versions.length})
             </h2>
-            <p className="text-xs text-[#434655] dark:text-slate-400">
+            <p className="text-xs text-graphite">
               Save immutable snapshots and compare added, modified, or removed
               requirements across versions.
             </p>
@@ -87,14 +87,14 @@ export function ChangeHistoryTab({
               value={snapshotLabel}
               onChange={(e) => setSnapshotLabel(e.target.value)}
               placeholder="Snapshot label (e.g., Post-Client Call)"
-              className="rounded-lg border border-[#c3c6d7] px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="rounded-lg border border-rule-strong px-3 py-1.5 text-xs"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1 rounded-lg bg-[#2563eb] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1d4ed8]"
+              className="inline-flex items-center gap-1 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
             >
               <PlusCircle className="h-3.5 w-3.5" />
-              Save Snapshot
+              Save snapshot
             </button>
           </form>
         </div>
@@ -102,12 +102,12 @@ export function ChangeHistoryTab({
         {project.versions.length >= 2 && (
           <div className="mt-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-[#434655]">Compare:</span>
+              <span className="font-semibold text-graphite">Compare:</span>
               <select
                 value={olderId}
                 onChange={(e) => setOlderId(e.target.value)}
                 aria-label="Older version"
-                className="rounded-lg border border-[#c3c6d7] bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5"
               >
                 {project.versions.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -120,7 +120,7 @@ export function ChangeHistoryTab({
                 value={newerId}
                 onChange={(e) => setNewerId(e.target.value)}
                 aria-label="Newer version"
-                className="rounded-lg border border-[#c3c6d7] bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5"
               >
                 {project.versions.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -132,7 +132,7 @@ export function ChangeHistoryTab({
 
             {diff && (
               <div className="grid gap-3 sm:grid-cols-5">
-                <div className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900">
+                <div className="rounded-xl bg-confirmed-wash p-3 text-xs text-confirmed">
                   <div className="font-bold">+{diff.added.length} Added</div>
                   <ul className="mt-1 list-disc pl-4">
                     {diff.added.map((r) => (
@@ -140,7 +140,7 @@ export function ChangeHistoryTab({
                     ))}
                   </ul>
                 </div>
-                <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="rounded-xl bg-unclear-wash p-3 text-xs text-unclear">
                   <div className="font-bold">
                     {diff.modified.length} Modified
                   </div>
@@ -150,7 +150,7 @@ export function ChangeHistoryTab({
                     ))}
                   </ul>
                 </div>
-                <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-900">
+                <div className="rounded-xl bg-missing-wash p-3 text-xs text-missing">
                   <div className="font-bold">-{diff.removed.length} Removed</div>
                   <ul className="mt-1 list-disc pl-4">
                     {diff.removed.map((r) => (
@@ -158,13 +158,13 @@ export function ChangeHistoryTab({
                     ))}
                   </ul>
                 </div>
-                <div className="rounded-xl bg-blue-50 p-3 text-xs text-blue-900">
+                <div className="rounded-xl bg-action-soft p-3 text-xs text-action">
                   <div className="font-bold">Decisions Resolved</div>
                   <p className="mt-1">
                     {diff.resolvedDelta >= 0 ? `+${diff.resolvedDelta}` : diff.resolvedDelta}
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-100 p-3 text-xs text-slate-900">
+                <div className="rounded-xl bg-sunk p-3 text-xs text-ink">
                   <div className="font-bold">Open Conflicts Delta</div>
                   <p className="mt-1">
                     {diff.conflictsDelta >= 0 ? `+${diff.conflictsDelta}` : diff.conflictsDelta}
@@ -177,19 +177,19 @@ export function ChangeHistoryTab({
       </section>
 
       {/* End-to-End Traceability Matrix */}
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="flex items-center gap-2 text-base font-bold text-[#0d1c2e] dark:text-white">
-          <Network className="h-4 w-4 text-indigo-600" />
-          Requirement Traceability Matrix
+      <section className="rounded-2xl border border-rule bg-surface p-6">
+        <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+          <Network className="h-4 w-4 text-action" />
+          Where each requirement came from
         </h2>
-        <p className="mt-0.5 text-xs text-[#434655] dark:text-slate-400">
+        <p className="mt-0.5 text-xs text-graphite">
           Original Statement → Requirement → Clarification → Checklist Task →
           User Story → Test Case
         </p>
 
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#e2e8f0] text-[11px] uppercase text-[#64748b]">
+            <thead className="border-b border-rule text-[12px] text-graphite">
               <tr>
                 <th className="py-2 pr-3">Requirement</th>
                 <th className="py-2 pr-3">Evidence</th>
@@ -198,7 +198,7 @@ export function ChangeHistoryTab({
                 <th className="py-2">Test Cases</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e2e8f0]">
+            <tbody className="divide-y divide-rule">
               {requirements.map((req) => {
                 const linkedTasks = project.checklistTasks.filter(
                   (t) => t.relatedRequirementId === req.id
@@ -211,10 +211,10 @@ export function ChangeHistoryTab({
                 );
                 return (
                   <tr key={req.id}>
-                    <td className="py-2.5 pr-3 font-semibold text-[#0d1c2e] dark:text-white">
+                    <td className="py-2.5 pr-3 font-semibold text-ink">
                       {req.id}: {req.title}
                     </td>
-                    <td className="py-2.5 pr-3 italic text-[#434655] dark:text-slate-400">
+                    <td className="py-2.5 pr-3 italic text-graphite">
                       {req.evidence ? `"${req.evidence.slice(0, 60)}"` : "—"}
                     </td>
                     <td className="py-2.5 pr-3">{linkedTasks.length}</td>
@@ -229,38 +229,38 @@ export function ChangeHistoryTab({
       </section>
 
       {/* Audit Log */}
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="flex items-center gap-2 text-base font-bold text-[#0d1c2e] dark:text-white">
-          <History className="h-4 w-4 text-[#2563eb]" />
+      <section className="rounded-2xl border border-rule bg-surface p-6">
+        <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+          <History className="h-4 w-4 text-action" />
           Audit Change History ({project.changeHistory.length})
         </h2>
         <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">
           {project.changeHistory.map((entry) => (
             <div
               key={entry.id}
-              className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-[#e2e8f0] p-3 text-xs dark:border-slate-800"
+              className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-rule p-3 text-xs"
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
+                  <span className="rounded bg-sunk px-1.5 py-0.5 text-[12px] font-semibold text-graphite">
                     {entry.entityType} · {entry.action}
                   </span>
-                  <span className="font-semibold text-[#0d1c2e] dark:text-white">
+                  <span className="font-semibold text-ink">
                     {entry.entityLabel}
                   </span>
                 </div>
                 {entry.previousValue && (
-                  <p className="mt-1 text-[11px] text-rose-700">
+                  <p className="mt-1 text-[12px] text-missing">
                     From: {entry.previousValue}
                   </p>
                 )}
                 {entry.updatedValue && (
-                  <p className="mt-0.5 text-[11px] text-emerald-700">
+                  <p className="mt-0.5 text-[12px] text-confirmed">
                     To: {entry.updatedValue}
                   </p>
                 )}
               </div>
-              <div className="text-right text-[11px] text-[#64748b]">
+              <div className="text-right text-[12px] text-graphite">
                 <div>{entry.actor}</div>
                 <div>{new Date(entry.timestamp).toLocaleString()}</div>
               </div>

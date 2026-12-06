@@ -3,6 +3,7 @@ import {
   ChangeHistoryEntry,
   ProjectStatus,
   ProjectVersionSnapshot,
+  RiskItem,
   WorkspaceProject,
 } from "@/types/project";
 import {
@@ -68,6 +69,36 @@ export function createEmptyProject(
   };
 }
 
+const RISK_CATEGORY_RULES: Array<[RegExp, RiskItem["category"]]> = [
+  [/date|deadline|timeline|schedule|delay|launch/i, "unclear_timelines"],
+  [/budget|cost|price|quote|pay/i, "unconfirmed_budget"],
+  [/integrat|api|third[- ]party|payment provider/i, "unspecified_integrations"],
+  [/conflict|contradict/i, "conflicting_decisions"],
+  [/host|technical|stack|performance|security/i, "unclear_technical_constraints"],
+];
+
+/**
+ * Risks come from the analysis (AI or rule-based). Conflicts are only known
+ * once the workspace has compared requirements, so those are kept from the
+ * local check; everything else uses the analysis's more specific wording.
+ */
+function mergeAnalysisRisks(result: AnalysisResult, local: RiskItem[]): RiskItem[] {
+  const fromAnalysis: RiskItem[] = (result.risks ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    category:
+      RISK_CATEGORY_RULES.find(([re]) => re.test(`${r.title} ${r.detail}`))?.[1] ??
+      "missing_requirements",
+    severity: r.severity,
+    explanation: r.detail,
+    affectedRequirementIds: [],
+    recommendedClarification: r.mitigation,
+    status: "open",
+  }));
+  if (fromAnalysis.length === 0) return local;
+  return [...local.filter((r) => r.category === "conflicting_decisions"), ...fromAnalysis];
+}
+
 export function hydrateProjectFromAnalysis(
   project: WorkspaceProject,
   result: AnalysisResult,
@@ -85,7 +116,7 @@ export function hydrateProjectFromAnalysis(
   );
   const assumptions = detectAssumptions(result, project.assumptions);
   const dependencies = detectDependencies(result.requirements);
-  const risks = detectRisks(result, contradictions);
+  const risks = mergeAnalysisRisks(result, detectRisks(result, contradictions));
 
   const checklistTasks =
     project.checklistTasks.length > 0
@@ -325,6 +356,18 @@ export function saveProjectsToStorage(
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Removes every project from this browser (signing out on a shared computer). */
+export function clearProjectsFromStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(PROJECTS_STORAGE_KEY);
+    window.localStorage.removeItem(ACTIVE_PROJECT_ID_KEY);
+    window.localStorage.removeItem(LEGACY_HISTORY_KEY);
+  } catch {
+    // Storage blocked: nothing was readable either.
   }
 }
 

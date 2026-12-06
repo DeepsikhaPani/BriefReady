@@ -8,7 +8,6 @@ import {
   Settings2,
   Volume2,
   VolumeX,
-  Sparkles,
   Loader2,
   Square,
 } from "lucide-react";
@@ -50,7 +49,7 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
-const ASSISTANT_STATES = ["Idle", "Listening", "Processing", "Speaking"] as const;
+type AssistantState = "Idle" | "Listening" | "Processing" | "Speaking";
 
 export function VoiceAssistantPanel({
   currentAnalysis,
@@ -333,7 +332,7 @@ export function VoiceAssistantPanel({
     setIsListening(false);
   };
 
-  const activeState: (typeof ASSISTANT_STATES)[number] = isListening
+  const activeState: AssistantState = isListening
     ? "Listening"
     : isProcessing
     ? "Processing"
@@ -341,163 +340,87 @@ export function VoiceAssistantPanel({
     ? "Speaking"
     : "Idle";
 
-  const isWaveActive = isListening || isSpeaking;
-
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#c3c6d7]/70 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_1px_2px_rgba(15,23,42,0.02)] sm:p-6">
-      {/* Subtle Ambient Top-Right Glow */}
-      <div className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full bg-gradient-to-br from-[#2563eb]/15 via-[#4b41e1]/15 to-[#6a1edb]/15 blur-2xl" />
-
-      {/* Assistant Header */}
-      <div className="relative mb-5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#dbe1ff]/70 text-[#004ac6]">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-[15px] font-semibold text-[#0d1c2e]">
-                {prefs.assistantName}
-              </h2>
-              <span className="rounded-full border border-[#c3c6d7]/60 bg-[#eff4ff] px-2 py-0.5 text-[11px] font-semibold text-[#004ac6]">
-                gemini-3.8-live
-              </span>
-            </div>
-            <p className="text-[13px] text-[#434655]">
-              Voice &amp; text clarification synced to your brief
-            </p>
-          </div>
-        </div>
+    <div className="rounded-xl border border-rule bg-surface p-5 sm:p-6">
+      <div className="mb-5">
+        <h2 className="text-[17px] font-semibold text-ink">{prefs.assistantName}</h2>
+        <p className="mt-0.5 text-[14px] text-graphite">
+          Talk or type. Changes it suggests wait for your approval before they reach the brief.
+        </p>
       </div>
 
-      {/* Animated Glowing AI Orb / Waveform Visualizer */}
-      <div className="relative mb-4 flex flex-col items-center justify-center rounded-xl border border-[#c3c6d7]/50 bg-[#f8f9ff]/80 px-4 py-6">
-        <div className="relative mb-4 flex h-28 w-28 items-center justify-center">
-          {/* Outer Ambient Glow */}
-          <div
-            className={`orb-pulse absolute inset-0 rounded-full blur-xl transition-colors duration-500 ${
-              isListening
-                ? "bg-gradient-to-tr from-emerald-400/50 via-[#2563eb]/45 to-[#4b41e1]/45"
-                : isProcessing
-                ? "bg-gradient-to-tr from-[#4b41e1]/55 via-[#6a1edb]/50 to-[#2563eb]/50"
-                : isSpeaking
-                ? "bg-gradient-to-tr from-[#2563eb]/60 via-[#4b41e1]/55 to-[#6a1edb]/55"
-                : "bg-gradient-to-tr from-[#2563eb]/40 via-[#4b41e1]/35 to-[#6a1edb]/40"
-            }`}
-          />
+      <div className="mb-4 rounded-lg border border-rule bg-sunk px-4 py-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p aria-live="polite" className="flex items-center gap-2 text-[14px] font-medium text-ink">
+            {isListening ? (
+              <span className="recording-dot h-2.5 w-2.5 rounded-full bg-missing" aria-hidden="true" />
+            ) : isProcessing ? (
+              <Loader2 className="h-4 w-4 animate-spin text-action" aria-hidden="true" />
+            ) : (
+              <span
+                className={`h-2.5 w-2.5 rounded-full ${isSpeaking ? "bg-action" : "bg-rule-strong"}`}
+                aria-hidden="true"
+              />
+            )}
+            {activeState === "Idle" ? "Ready" : activeState}
+          </p>
 
-          {/* Core Luminous Orb */}
-          <div className="orb-float relative h-20 w-20 rounded-full bg-gradient-to-br from-[#2563eb] via-[#4b41e1] to-[#6a1edb] p-[2px] shadow-md">
-            <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-gradient-to-tr from-[#00174b] via-[#004ac6] to-[#8343f4]">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(255,255,255,0.45),transparent_60%)]" />
-              {isProcessing ? (
-                <Loader2
-                  className="z-10 h-7 w-7 animate-spin text-white"
-                  aria-hidden="true"
-                />
-              ) : (
-                <div className="z-10 flex h-7 items-center gap-1">
-                  {[
-                    { h: "h-3", delay: "0s" },
-                    { h: "h-6", delay: "0.15s" },
-                    { h: "h-4", delay: "0.3s" },
-                    { h: "h-7", delay: "0.45s" },
-                    { h: "h-3.5", delay: "0.6s" },
-                  ].map((bar, i) => (
-                    <span
-                      key={i}
-                      className={`${
-                        isWaveActive ? "wave-bar-active" : "wave-bar"
-                      } w-1 ${bar.h} rounded-full bg-white/95`}
-                      style={{ animationDelay: bar.delay }}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isSpeaking && (
+              <button
+                type="button"
+                onClick={stopSpeaking}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rule-strong bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-sunk"
+              >
+                <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                Stop speaking
+              </button>
+            )}
+            {isListening ? (
+              <button
+                type="button"
+                onClick={stopListening}
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-missing/40 bg-surface px-4 text-[14px] font-semibold text-missing hover:bg-missing-wash"
+              >
+                <MicOff className="h-4 w-4" aria-hidden="true" />
+                Stop listening
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startVoiceSession}
+                disabled={isProcessing}
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-action px-4 text-[14px] font-semibold text-action-ink hover:bg-action-hover disabled:opacity-50"
+              >
+                <Mic className="h-4 w-4" aria-hidden="true" />
+                Start talking
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Live Status Pills */}
-        <div
-          className="mb-4 flex flex-wrap items-center justify-center gap-1.5"
-          aria-label="Assistant state"
-        >
-          {ASSISTANT_STATES.map((state) => {
-            const isCurrent = activeState === state;
-            return (
-              <span
-                key={state}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all duration-200 ${
-                  isCurrent
-                    ? "bg-[#2563eb] text-white shadow-xs"
-                    : "border border-[#c3c6d7]/70 bg-white text-[#434655]"
-                }`}
-              >
-                {state}
-              </span>
-            );
-          })}
-        </div>
-
-        {/* Dynamic Status / Interim Transcript */}
         {(isListening || isProcessing || isSpeaking || sessionNote) && (
-          <p className="mb-3 max-w-xs text-center text-xs font-medium text-[#434655]">
+          <p className="mt-3 text-[14px] text-graphite">
             {isListening
               ? interimTranscript
-                ? `Hearing: "${interimTranscript}"`
-                : "Listening... speak naturally"
+                ? <span className="font-serif-display text-[16px] text-ink">&ldquo;{interimTranscript}&rdquo;</span>
+                : "Listening. Speak naturally."
               : isProcessing
-              ? "Thinking & updating brief..."
+              ? "Working out what changed…"
               : isSpeaking
-              ? `${prefs.assistantName} is speaking...`
+              ? `${prefs.assistantName} is speaking.`
               : sessionNote
               ? `Session (${sessionMode}): ${sessionNote}`
               : null}
           </p>
         )}
-
-        {/* Prominent Start Voice Conversation / Stop Mic Button */}
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {isListening ? (
-            <button
-              type="button"
-              onClick={stopListening}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-rose-700 hover:shadow-md active:scale-95 sm:w-auto"
-            >
-              <MicOff className="h-4 w-4" aria-hidden="true" />
-              <span>Stop Mic</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={startVoiceSession}
-              disabled={isProcessing}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563eb] to-[#4b41e1] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:shadow-[0_6px_20px_-4px_rgba(37,99,235,0.45)] active:scale-95 disabled:opacity-50 sm:w-auto"
-            >
-              <Mic className="h-4 w-4" aria-hidden="true" />
-              <span>Start Voice Conversation</span>
-            </button>
-          )}
-
-          {isSpeaking && (
-            <button
-              type="button"
-              onClick={stopSpeaking}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 active:scale-95"
-            >
-              <Square className="h-3 w-3 fill-amber-700" aria-hidden="true" />
-              <span>Interrupt</span>
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Error Message */}
       {error && (
         <div
           role="alert"
-          className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+          className="mb-3 rounded-xl border border-missing/35 bg-missing-wash px-3.5 py-2.5 text-xs text-missing"
         >
           {error}
         </div>
@@ -505,17 +428,17 @@ export function VoiceAssistantPanel({
 
       {/* Conversation Transcript (shown once conversation starts) */}
       {turns.length > 0 && (
-        <div className="mb-3 max-h-56 space-y-2.5 overflow-y-auto rounded-xl border border-[#c3c6d7]/50 bg-[#f8f9ff]/60 p-3">
+        <div className="mb-3 max-h-56 space-y-2.5 overflow-y-auto rounded-xl border border-rule-strong/50 bg-sunk/60 p-3">
           {turns.map((t) => (
             <div
               key={t.id}
               className={`rounded-xl p-3 text-xs ${
                 t.role === "user"
-                  ? "ml-5 bg-[#dbe1ff]/60 text-[#00174b]"
-                  : "mr-5 border border-[#c3c6d7]/60 bg-white text-[#0d1c2e] shadow-2xs"
+                  ? "ml-5 bg-action-soft/60 text-action"
+                  : "mr-5 border border-rule-strong/60 bg-surface text-ink"
               }`}
             >
-              <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#434655]">
+              <div className="mb-1 flex items-center justify-between text-[12px] font-semibold text-graphite">
                 <span>
                   {t.role === "user"
                     ? `You (${t.inputMode})`
@@ -527,7 +450,7 @@ export function VoiceAssistantPanel({
               </div>
               <p className="leading-relaxed">{t.text}</p>
               {t.extractedUpdates && t.extractedUpdates.length > 0 && (
-                <div className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] text-emerald-800">
+                <div className="mt-2 rounded-lg bg-confirmed-wash px-2.5 py-1 text-[12px] text-confirmed">
                   <strong>Brief synced:</strong>{" "}
                   {t.extractedUpdates.join(" • ")}
                 </div>
@@ -552,14 +475,14 @@ export function VoiceAssistantPanel({
           value={textInput}
           onChange={(e) => setTextInput(e.target.value)}
           disabled={isProcessing}
-          placeholder="Ask BriefReady Assistant..."
-          className="w-full rounded-xl border border-[#c3c6d7]/70 bg-[#f8f9ff]/70 py-2.5 pr-11 pl-4 text-sm text-[#0d1c2e] placeholder:text-[#737686] transition-colors duration-200 focus:border-[#2563eb] focus:bg-white focus:outline-none focus:ring-0"
+          placeholder="Ask the assistant"
+          className="w-full rounded-xl border border-rule-strong/70 bg-sunk/70 py-2.5 pr-11 pl-4 text-sm text-ink placeholder:text-graphite transition-colors duration-200 focus:border-action focus:bg-surface focus:outline-none focus:ring-0"
         />
         <button
           type="submit"
           disabled={isProcessing || !textInput.trim()}
-          aria-label="Send message to BriefReady Assistant"
-          className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-[#2563eb] text-white transition-all hover:bg-[#004ac6] active:scale-95 disabled:bg-slate-300"
+          aria-label="Send message to the assistant"
+          className="absolute top-1/2 right-2 flex h-8 w-8/2 items-center justify-center rounded-lg bg-action text-action-ink transition-all hover:bg-action disabled:bg-rule-strong"
         >
           {isProcessing ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -572,7 +495,7 @@ export function VoiceAssistantPanel({
       {/* Quick Prompts */}
       <div className="mb-4 flex flex-wrap gap-1.5">
         {[
-          "Summarise what we have",
+          "Summarize what we have",
           "What is still missing?",
           "Add a contact form and mobile responsive design",
         ].map((chip) => (
@@ -581,7 +504,7 @@ export function VoiceAssistantPanel({
             type="button"
             disabled={isProcessing}
             onClick={() => void sendUtterance(chip, "text")}
-            className="rounded-full border border-[#c3c6d7]/60 bg-[#eff4ff]/80 px-2.5 py-1 text-[11px] font-medium text-[#434655] transition hover:border-[#2563eb]/40 hover:bg-[#dbe1ff]/60 hover:text-[#0d1c2e] disabled:opacity-50"
+            className="rounded-full border border-rule-strong/60 bg-sunk/80 px-2.5 py-1 text-[12px] font-medium text-graphite transition hover:border-action/40 hover:bg-action-soft/60 hover:text-ink disabled:opacity-50"
           >
             {chip}
           </button>
@@ -590,10 +513,10 @@ export function VoiceAssistantPanel({
 
       {/* Personalisation Settings (Expandable) */}
       {showSettings && (
-        <div className="mb-4 grid gap-3 rounded-xl border border-[#c3c6d7]/60 bg-[#f8f9ff] p-3.5 sm:grid-cols-2">
+        <div className="mb-4 grid gap-3 rounded-xl border border-rule-strong/60 bg-sunk p-3.5 sm:grid-cols-2">
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#434655]">
-              Assistant Name
+            <label className="block text-[12px] font-semibold text-graphite">
+              Assistant name
             </label>
             <input
               type="text"
@@ -601,13 +524,13 @@ export function VoiceAssistantPanel({
               onChange={(e) =>
                 setPrefs({ ...prefs, assistantName: e.target.value })
               }
-              className="mt-1 w-full rounded-lg border border-[#c3c6d7]/80 bg-white px-2.5 py-1.5 text-xs text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-rule-strong/80 bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-action focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#434655]">
-              Preferred Voice
+            <label className="block text-[12px] font-semibold text-graphite">
+              Voice
             </label>
             <select
               value={prefs.preferredVoice}
@@ -618,7 +541,7 @@ export function VoiceAssistantPanel({
                     .value as AssistantPreferences["preferredVoice"],
                 })
               }
-              className="mt-1 w-full rounded-lg border border-[#c3c6d7]/80 bg-white px-2.5 py-1.5 text-xs text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-rule-strong/80 bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-action focus:outline-none"
             >
               {["Aoede", "Charon", "Fenrir", "Kore", "Puck"].map((v) => (
                 <option key={v} value={v}>
@@ -629,7 +552,7 @@ export function VoiceAssistantPanel({
           </div>
 
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#434655]">
+            <label className="block text-[12px] font-semibold text-graphite">
               Language
             </label>
             <select
@@ -637,7 +560,7 @@ export function VoiceAssistantPanel({
               onChange={(e) =>
                 setPrefs({ ...prefs, preferredLanguage: e.target.value })
               }
-              className="mt-1 w-full rounded-lg border border-[#c3c6d7]/80 bg-white px-2.5 py-1.5 text-xs text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-rule-strong/80 bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-action focus:outline-none"
             >
               {["English", "Spanish", "French", "German", "Hindi"].map((l) => (
                 <option key={l} value={l}>
@@ -648,8 +571,8 @@ export function VoiceAssistantPanel({
           </div>
 
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#434655]">
-              Communication Style
+            <label className="block text-[12px] font-semibold text-graphite">
+              Communication style
             </label>
             <select
               value={prefs.communicationStyle}
@@ -660,7 +583,7 @@ export function VoiceAssistantPanel({
                     .value as AssistantPreferences["communicationStyle"],
                 })
               }
-              className="mt-1 w-full rounded-lg border border-[#c3c6d7]/80 bg-white px-2.5 py-1.5 text-xs text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-rule-strong/80 bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-action focus:outline-none"
             >
               <option value="professional">Professional</option>
               <option value="friendly">Friendly</option>
@@ -670,8 +593,8 @@ export function VoiceAssistantPanel({
           </div>
 
           <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#434655]">
-              Technical Depth
+            <label className="block text-[12px] font-semibold text-graphite">
+              Technical depth
             </label>
             <select
               value={prefs.technicalDepth}
@@ -682,7 +605,7 @@ export function VoiceAssistantPanel({
                     .value as AssistantPreferences["technicalDepth"],
                 })
               }
-              className="mt-1 w-full rounded-lg border border-[#c3c6d7]/80 bg-white px-2.5 py-1.5 text-xs text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-rule-strong/80 bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-action focus:outline-none"
             >
               <option value="beginner-friendly">Beginner-friendly</option>
               <option value="technical">Technical</option>
@@ -690,14 +613,14 @@ export function VoiceAssistantPanel({
           </div>
 
           <div className="flex items-end pb-1">
-            <label className="inline-flex items-center gap-2 text-xs text-[#0d1c2e]">
+            <label className="inline-flex items-center gap-2 text-xs text-ink">
               <input
                 type="checkbox"
                 checked={prefs.multilingualMode}
                 onChange={(e) =>
                   setPrefs({ ...prefs, multilingualMode: e.target.checked })
                 }
-                className="rounded border-[#c3c6d7] text-[#2563eb] focus:ring-[#2563eb]"
+                className="rounded border-rule-strong text-action focus:ring-action"
               />
               Multilingual auto-adapt
             </label>
@@ -705,8 +628,8 @@ export function VoiceAssistantPanel({
         </div>
       )}
 
-      {/* Audio & Personalise Footer Controls */}
-      <div className="flex items-center justify-between border-t border-[#c3c6d7]/50 pt-3">
+      {/* Audio & personalize footer Controls */}
+      <div className="flex items-center justify-between border-t border-rule-strong/50 pt-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -714,32 +637,32 @@ export function VoiceAssistantPanel({
             title={
               voiceOutputEnabled ? "Mute voice replies" : "Enable voice replies"
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#c3c6d7]/70 bg-white px-3 py-1.5 text-xs font-medium text-[#0d1c2e] transition-all duration-200 hover:bg-[#eff4ff] active:scale-95"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong/70 bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-all duration-200 hover:bg-sunk"
           >
             {voiceOutputEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 text-[#2563eb]" aria-hidden="true" />
+              <Volume2 className="h-3.5 w-3.5 text-action" aria-hidden="true" />
             ) : (
-              <VolumeX className="h-3.5 w-3.5 text-[#737686]" aria-hidden="true" />
+              <VolumeX className="h-3.5 w-3.5 text-graphite" aria-hidden="true" />
             )}
             <span>Audio</span>
           </button>
           <button
             type="button"
             onClick={() => setShowSettings(!showSettings)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95 ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
               showSettings
-                ? "border-[#2563eb]/40 bg-[#eff4ff] text-[#004ac6]"
-                : "border-[#c3c6d7]/70 bg-white text-[#0d1c2e] hover:bg-[#eff4ff]"
+                ? "border-action/40 bg-sunk text-action"
+                : "border-rule-strong/70 bg-surface text-ink hover:bg-sunk"
             }`}
           >
-            <Settings2 className="h-3.5 w-3.5 text-[#4b41e1]" aria-hidden="true" />
-            <span>Personalise</span>
+            <Settings2 className="h-3.5 w-3.5 text-action" aria-hidden="true" />
+            <span>Personalize</span>
           </button>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#434655]">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          Live Sync
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-graphite">
+          <span className="h-1.5 w-1.5 rounded-full bg-confirmed" />
+          Live sync
         </span>
       </div>
     </div>

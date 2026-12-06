@@ -149,6 +149,10 @@ export interface QuestionStateRecord {
   answeredAt?: string;
   followUpQuestion?: string;
   proposedUpdate?: ProposedRequirementUpdate;
+  /** Set when the answer came in through the client review link. */
+  answeredBy?: "client";
+  /** A client answer that differs from the one already recorded, waiting for the user to pick. */
+  clientAnswer?: string;
 }
 
 export type ChecklistTaskStatus =
@@ -242,6 +246,25 @@ export interface ClientReviewComment {
   createdAt: string;
 }
 
+export interface ClientRequirementDecision {
+  decision: "approved" | "changes_requested";
+  /** What the client wants changed. */
+  note?: string;
+  /** The user has dealt with this change request. */
+  handled?: boolean;
+  receivedAt: string;
+}
+
+/** What the workspace knows about the client's responses on the review link. */
+export interface ClientReviewState {
+  syncedAt: string;
+  clientUpdatedAt?: string;
+  reviewerName?: string;
+  decisions: Record<string, ClientRequirementDecision>;
+  /** The user has seen and dealt with the client's overall "Request changes". */
+  overallChangesHandled?: boolean;
+}
+
 export interface WorkspaceProject {
   id: string;
   name: string;
@@ -265,10 +288,15 @@ export interface WorkspaceProject {
   userStories: UserStoryItem[];
   testCases: TestCaseItem[];
   voiceHistory: VoiceTurnEntry[];
+  /** Next-step ids from the analysis the user has marked done. */
+  doneActionIds?: string[];
+  /** Implied needs the user already added to scope or turned into a question. */
+  handledNeedIds?: string[];
   assistantPreferences?: AssistantPreferences;
   sentEmails: SentEmailRecord[];
   changeHistory: ChangeHistoryEntry[];
   versions: ProjectVersionSnapshot[];
   clientComments: ClientReviewComment[];
   shareToken?: string;
+  clientReview?: ClientReviewState;
 }

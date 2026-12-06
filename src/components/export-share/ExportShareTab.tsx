@@ -11,7 +11,6 @@ import {
   Loader2,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import {
   downloadDocxFile,
@@ -31,23 +30,22 @@ interface ExportShareTabProps {
     testCases: TestCaseItem[]
   ) => void;
   onUpdateShareToken: (token: string) => void;
-  onSyncClientReview: (payload: {
-    status: WorkspaceProject["status"];
-    answers: Record<string, string>;
-  }) => void;
+  /** Pulls the client's latest responses into the workspace. */
+  onCheckReview: () => void;
+  checkingReview: boolean;
 }
 
 export function ExportShareTab({
   project,
   onUpdateDevPrep,
   onUpdateShareToken,
-  onSyncClientReview,
+  onCheckReview,
+  checkingReview,
 }: ExportShareTabProps) {
   const [scope, setScope] = useState<ExportScope>("complete_srs");
   const [format, setFormat] = useState<ExportFormat>("markdown");
   const [generatingDevPrep, setGeneratingDevPrep] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [syncingReview, setSyncingReview] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const preview = generateExportContent(project, scope);
@@ -112,7 +110,8 @@ export function ExportShareTab({
           projectId: project.id,
           projectName: project.name,
           projectDescription: project.description,
-          status: project.status,
+          // Re-sharing after changes starts a new round of review.
+          status: project.status === "changes_requested" ? "awaiting_review" : project.status,
           requirements: project.analysis?.requirements ?? [],
           clarificationQuestions:
             project.analysis?.clarificationQuestions ?? [],
@@ -123,46 +122,28 @@ export function ExportShareTab({
       const json = await res.json();
       if (res.ok && json.token) {
         onUpdateShareToken(json.token);
-        setStatusMessage("Shareable client review link is ready.");
+        setStatusMessage(
+          project.shareToken
+            ? "Link updated. The client sees your changes, and their earlier answers are kept."
+            : "Review link ready. Responses show up in your Summary on their own."
+        );
       }
     } finally {
       setSharing(false);
     }
   };
 
-  const handleSyncReview = async () => {
-    if (!project.shareToken) return;
-    setSyncingReview(true);
-    try {
-      const res = await fetch(
-        `/api/share/${encodeURIComponent(project.shareToken)}`
-      );
-      if (res.ok) {
-        const json = await res.json();
-        onSyncClientReview({
-          status: json.status,
-          answers: json.clientAnswers ?? {},
-        });
-        setStatusMessage(
-          `Synced client review status: ${String(json.status).replace("_", " ")}.`
-        );
-      }
-    } finally {
-      setSyncingReview(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       {/* SRS & Document Export */}
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-2xl border border-rule bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-[#0d1c2e] dark:text-white">
-              <FileText className="h-4 w-4 text-[#2563eb]" />
-              SRS &amp; Document Export
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <FileText className="h-4 w-4 text-action" />
+              Export the brief
             </h2>
-            <p className="text-xs text-[#434655] dark:text-slate-400">
+            <p className="text-xs text-graphite">
               Export strictly grounded project records. Unspecified details are
               explicitly marked rather than invented.
             </p>
@@ -172,13 +153,13 @@ export function ExportShareTab({
               value={scope}
               onChange={(e) => setScope(e.target.value as ExportScope)}
               aria-label="Export document scope"
-              className="rounded-lg border border-[#c3c6d7] bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs"
             >
               <option value="complete_srs">Complete SRS (15 Sections)</option>
               <option value="complete_brief">Complete Project Brief</option>
               <option value="requirements_only">Requirements Only</option>
               <option value="clarification_questions">
-                Clarification Questions
+                Clarification questions
               </option>
               <option value="checklist">Checklist</option>
               <option value="project_summary">Project Summary</option>
@@ -187,7 +168,7 @@ export function ExportShareTab({
               value={format}
               onChange={(e) => setFormat(e.target.value as ExportFormat)}
               aria-label="Export file format"
-              className="rounded-lg border border-[#c3c6d7] bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs"
             >
               <option value="markdown">Markdown (.md)</option>
               <option value="docx">Word (.docx)</option>
@@ -197,7 +178,7 @@ export function ExportShareTab({
             <button
               type="button"
               onClick={handleExport}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1d4ed8]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
             >
               <Download className="h-3.5 w-3.5" />
               Export
@@ -205,22 +186,22 @@ export function ExportShareTab({
           </div>
         </div>
 
-        <pre className="mt-4 max-h-64 overflow-auto rounded-xl border border-[#e2e8f0] bg-[#f8f9ff] p-4 font-mono text-[11px] text-[#0d1c2e] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+        <pre className="mt-4 max-h-64 overflow-auto rounded-xl border border-rule bg-sunk p-4 font-mono text-[12px] text-ink">
           {preview.markdown}
         </pre>
       </section>
 
       {/* Client Collaboration & Shareable Review */}
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-2xl border border-rule bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-[#0d1c2e] dark:text-white">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              Client Collaboration &amp; Approval
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <ShieldCheck className="h-4 w-4 text-confirmed" />
+              Client review link
             </h2>
-            <p className="text-xs text-[#434655] dark:text-slate-400">
+            <p className="text-xs text-graphite">
               Current approval state:{" "}
-              <strong className="uppercase">
+              <strong className="">
                 {project.status.replace("_", " ")}
               </strong>
               . Share a secure token link for client review.
@@ -231,7 +212,7 @@ export function ExportShareTab({
               type="button"
               disabled={sharing}
               onClick={handleCreateShareLink}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0d1c2e] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e293b] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover disabled:opacity-50"
             >
               {sharing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -239,52 +220,52 @@ export function ExportShareTab({
                 <Link2 className="h-3.5 w-3.5" />
               )}
               {project.shareToken
-                ? "Update Shared Snapshot"
-                : "Generate Shareable Link"}
+                ? "Update shared link"
+                : "Create review link"}
             </button>
             {project.shareToken && (
               <button
                 type="button"
-                disabled={syncingReview}
-                onClick={handleSyncReview}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#c3c6d7] px-3 py-1.5 text-xs font-medium text-[#0d1c2e] hover:bg-[#eff4ff] dark:border-slate-700 dark:text-slate-200"
+                disabled={checkingReview}
+                onClick={onCheckReview}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong px-3 py-1.5 text-xs font-medium text-ink hover:bg-sunk"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 ${syncingReview ? "animate-spin" : ""}`}
+                  className={`h-3.5 w-3.5 ${checkingReview ? "animate-spin" : ""}`}
                 />
-                Sync Client Feedback
+                Check for responses
               </button>
             )}
           </div>
         </div>
 
         {shareUrl && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#f8f9ff] p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50">
-            <span className="truncate font-mono text-[#2563eb]">{shareUrl}</span>
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-rule bg-sunk p-3 text-xs">
+            <span className="truncate font-mono text-action">{shareUrl}</span>
             <button
               type="button"
               onClick={async () => {
                 await copyToClipboard(shareUrl);
                 setStatusMessage("Client review link copied to clipboard.");
               }}
-              className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#c3c6d7] bg-white px-2.5 py-1 font-medium text-[#0d1c2e]"
+              className="ml-auto inline-flex items-center gap-1 rounded-lg border border-rule-strong bg-surface px-2.5 py-1 font-medium text-ink"
             >
               <Copy className="h-3 w-3" />
-              Copy Link
+              Copy link
             </button>
           </div>
         )}
       </section>
 
       {/* Development Prep: User Stories, Test Cases & Traceability */}
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-2xl border border-rule bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-[#0d1c2e] dark:text-white">
-              <FlaskConical className="h-4 w-4 text-indigo-600" />
-              User Stories, Test Cases &amp; Traceability
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <FlaskConical className="h-4 w-4 text-action" />
+              User stories and test cases
             </h2>
-            <p className="text-xs text-[#434655] dark:text-slate-400">
+            <p className="text-xs text-graphite">
               Convert approved requirements into development-ready user stories
               and QA test scenarios.
             </p>
@@ -293,40 +274,38 @@ export function ExportShareTab({
             type="button"
             disabled={generatingDevPrep || !project.analysis}
             onClick={handleGenerateDevPrep}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover disabled:opacity-40"
           >
             {generatingDevPrep ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            Generate Stories &amp; Test Cases
+            ) : null}
+            Generate stories and test cases
           </button>
         </div>
 
         {statusMessage && (
-          <p className="mt-3 text-xs font-medium text-[#2563eb]">
+          <p className="mt-3 text-xs font-medium text-action">
             {statusMessage}
           </p>
         )}
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748b]">
+            <h3 className="text-xs font-bold text-graphite">
               User Stories ({project.userStories.length})
             </h3>
             {project.userStories.length === 0 ? (
-              <p className="text-xs text-[#64748b]">
+              <p className="text-xs text-graphite">
                 No user stories generated yet.
               </p>
             ) : (
               project.userStories.map((story) => (
                 <div
                   key={story.id}
-                  className="rounded-xl border border-[#e2e8f0] p-3 text-xs"
+                  className="rounded-xl border border-rule p-3 text-xs"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-semibold text-[#2563eb]">
+                    <span className="font-mono font-semibold text-action">
                       {story.id} → {story.relatedRequirementId}
                     </span>
                     <button
@@ -341,20 +320,20 @@ export function ExportShareTab({
                           project.testCases
                         )
                       }
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold ${
                         story.verified
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-800"
+                          ? "bg-confirmed-wash text-confirmed"
+                          : "bg-unclear-wash text-unclear"
                       }`}
                     >
                       <CheckCircle2 className="h-3 w-3" />
                       {story.verified ? "Verified" : "AI Generated"}
                     </button>
                   </div>
-                  <p className="mt-1 font-medium text-[#0d1c2e] dark:text-white">
+                  <p className="mt-1 font-medium text-ink">
                     {story.formattedStory}
                   </p>
-                  <ul className="mt-1.5 list-disc pl-4 text-[11px] text-[#434655] dark:text-slate-400">
+                  <ul className="mt-1.5 list-disc pl-4 text-[12px] text-graphite">
                     {story.acceptanceCriteria.map((ac, i) => (
                       <li key={i}>{ac}</li>
                     ))}
@@ -365,21 +344,21 @@ export function ExportShareTab({
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748b]">
+            <h3 className="text-xs font-bold text-graphite">
               Test Cases ({project.testCases.length})
             </h3>
             {project.testCases.length === 0 ? (
-              <p className="text-xs text-[#64748b]">
+              <p className="text-xs text-graphite">
                 No test cases generated yet.
               </p>
             ) : (
               project.testCases.map((tc) => (
                 <div
                   key={tc.id}
-                  className="rounded-xl border border-[#e2e8f0] p-3 text-xs"
+                  className="rounded-xl border border-rule p-3 text-xs"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-semibold text-indigo-600">
+                    <span className="font-mono font-semibold text-action">
                       {tc.id} → {tc.relatedRequirementId} ({tc.priority})
                     </span>
                     <button
@@ -394,20 +373,20 @@ export function ExportShareTab({
                           )
                         )
                       }
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold ${
                         tc.verified
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-800"
+                          ? "bg-confirmed-wash text-confirmed"
+                          : "bg-unclear-wash text-unclear"
                       }`}
                     >
                       <CheckCircle2 className="h-3 w-3" />
                       {tc.verified ? "Verified" : "AI Generated"}
                     </button>
                   </div>
-                  <p className="mt-1 font-medium text-[#0d1c2e] dark:text-white">
+                  <p className="mt-1 font-medium text-ink">
                     {tc.scenario}
                   </p>
-                  <p className="mt-1 text-[11px] text-[#434655] dark:text-slate-400">
+                  <p className="mt-1 text-[12px] text-graphite">
                     <strong>Expected:</strong> {tc.expectedResult}
                   </p>
                 </div>

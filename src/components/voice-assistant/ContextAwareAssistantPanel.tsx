@@ -3,13 +3,11 @@
 import { useState } from "react";
 import {
   AlertCircle,
-  Bot,
   CheckCircle2,
   Copy,
   Loader2,
   RefreshCw,
   Send,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { VoiceAssistantPanel } from "@/components/voice-assistant/VoiceAssistantPanel";
@@ -166,17 +164,14 @@ export function ContextAwareAssistantPanel({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-2xl border border-rule bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#4b41e1] to-[#6a1edb] text-white shadow-xs">
-              <Bot className="h-4 w-4" />
-            </div>
             <div>
-              <h2 className="text-sm font-bold text-[#0d1c2e] dark:text-white">
-                Project-Aware BriefReady Copilot
+              <h2 className="text-[16px] font-semibold text-ink">
+                Ask about this project
               </h2>
-              <p className="text-xs text-[#434655] dark:text-slate-400">
+              <p className="text-xs text-graphite">
                 Grounded in {project.analysis?.requirements.length ?? 0}{" "}
                 requirements, {project.contradictions.length} conflicts, and{" "}
                 {project.checklistTasks.length} checklist tasks.
@@ -190,10 +185,10 @@ export function ContextAwareAssistantPanel({
                 onUpdateVoiceHistory([]);
                 setFollowUps([]);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#c3c6d7] px-2.5 py-1 text-xs font-medium text-[#434655] hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1 rounded-lg border border-rule-strong px-2.5 py-1 text-xs font-medium text-graphite hover:bg-sunk"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Clear Chat
+              Clear chat
             </button>
           )}
         </div>
@@ -212,18 +207,17 @@ export function ContextAwareAssistantPanel({
               type="button"
               disabled={sending}
               onClick={() => sendPrompt(action)}
-              className="inline-flex items-center gap-1 rounded-full border border-[#c3c6d7] bg-[#f8f9ff] px-3 py-1 text-xs font-medium text-[#0d1c2e] hover:border-[#4b41e1] hover:bg-[#eff4ff] disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-400"
+              className="inline-flex items-center gap-1 rounded-md border border-rule-strong bg-surface px-3 py-1 text-xs font-medium text-ink hover:border-action disabled:opacity-50"
             >
-              <Sparkles className="h-3 w-3 text-[#6a1edb] dark:text-violet-400" />
               {action}
             </button>
           ))}
           <button
             type="button"
             onClick={onGenerateChecklistTasks}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+            className="inline-flex items-center gap-1 rounded-md border border-confirmed/35 bg-confirmed-wash px-3 py-1 text-xs font-medium text-confirmed hover:bg-confirmed-wash"
           >
-            <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="h-3 w-3 text-confirmed" />
             Create checklist tasks
           </button>
         </div>
@@ -231,7 +225,7 @@ export function ContextAwareAssistantPanel({
         {chatError && (
           <div
             role="alert"
-            className="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+            className="mt-3 flex items-center gap-2 rounded-xl border border-missing/35 bg-missing-wash px-3 py-2 text-xs text-missing"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{chatError}</span>
@@ -239,11 +233,11 @@ export function ContextAwareAssistantPanel({
         )}
 
         {pendingDecision && (
-          <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs dark:border-indigo-900 dark:bg-indigo-950/50">
-            <p className="font-bold text-indigo-950 dark:text-indigo-200">
+          <div className="mt-3 rounded-xl border border-action bg-action-soft p-3.5 text-xs">
+            <p className="font-bold text-ink">
               Decision Detected — Approval Required
             </p>
-            <p className="mt-1 text-indigo-900 dark:text-indigo-300">
+            <p className="mt-1 text-ink">
               {pendingDecision.proposedAction}
             </p>
             <div className="mt-2 flex gap-2">
@@ -253,14 +247,14 @@ export function ContextAwareAssistantPanel({
                   onApproveDecision(pendingDecision.statement);
                   setPendingDecision(null);
                 }}
-                className="rounded-lg bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-700"
+                className="rounded-lg bg-confirmed px-3 py-1 font-semibold text-action-ink hover:bg-confirmed"
               >
-                Approve &amp; Record Decision
+                Approve and record decision
               </button>
               <button
                 type="button"
                 onClick={() => setPendingDecision(null)}
-                className="rounded-lg border border-indigo-300 bg-white px-3 py-1 font-medium text-indigo-900 dark:border-indigo-700 dark:bg-slate-900 dark:text-indigo-200"
+                className="rounded-lg border border-action bg-surface px-3 py-1 font-medium text-ink"
               >
                 Dismiss
               </button>
@@ -269,18 +263,18 @@ export function ContextAwareAssistantPanel({
         )}
 
         {history.length > 0 && (
-          <div className="mt-4 max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-[#e2e8f0] bg-[#f8f9ff] p-3 dark:border-slate-800 dark:bg-slate-950/40">
+          <div className="mt-4 max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-rule bg-sunk p-3">
             {history.map((turn) => (
               <div
                 key={turn.id}
                 className={`rounded-xl p-3 text-xs ${
                   turn.role === "user"
-                    ? "ml-8 bg-[#2563eb] text-white"
-                    : "mr-8 border border-[#e2e8f0] bg-white text-[#0d1c2e] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                    ? "ml-8 bg-action text-action-ink"
+                    : "mr-8 border border-rule bg-surface text-ink"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 opacity-75">
-                  <span className="font-semibold uppercase">
+                  <span className="font-semibold ">
                     {turn.role === "user" ? "You" : "BriefReady Copilot"}
                   </span>
                   {turn.role === "assistant" && (
@@ -302,8 +296,8 @@ export function ContextAwareAssistantPanel({
               </div>
             ))}
             {sending && (
-              <div className="mr-8 flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-white p-3 text-xs text-[#434655] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#4b41e1]" />
+              <div className="mr-8 flex items-center gap-2 rounded-xl border border-rule bg-surface p-3 text-xs text-graphite">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-action" />
                 Analyzing project context...
               </div>
             )}
@@ -318,7 +312,7 @@ export function ContextAwareAssistantPanel({
                 type="button"
                 disabled={sending}
                 onClick={() => sendPrompt(f)}
-                className="rounded-full border border-indigo-200 bg-indigo-50/60 px-2.5 py-1 text-[11px] font-medium text-indigo-800 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200"
+                className="rounded-full border border-action bg-action-soft/60 px-2.5 py-1 text-[12px] font-medium text-action hover:bg-action-soft"
               >
                 {f}
               </button>
@@ -338,8 +332,8 @@ export function ContextAwareAssistantPanel({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder='Ask about requirements or state a decision (e.g., "We have decided to use Razorpay for payments")...'
-            aria-label="Message BriefReady Copilot"
-            className="flex-1 rounded-xl border border-[#c3c6d7] bg-white px-3 py-2 text-xs text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            aria-label="Message the assistant"
+            className="flex-1 rounded-xl border border-rule-strong bg-surface px-3 py-2 text-xs text-ink focus:border-action focus:outline-none"
           />
           {history.length > 0 && (
             <button
@@ -348,7 +342,7 @@ export function ContextAwareAssistantPanel({
               onClick={handleRegenerate}
               title="Regenerate last response"
               aria-label="Regenerate last response"
-              className="rounded-xl border border-[#c3c6d7] px-3 py-2 text-xs text-[#434655] hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-xl border border-rule-strong px-3 py-2 text-xs text-graphite hover:bg-sunk disabled:opacity-40"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
@@ -356,7 +350,7 @@ export function ContextAwareAssistantPanel({
           <button
             type="submit"
             disabled={!input.trim() || sending}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563eb] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1d4ed8] disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-ink hover:bg-action-hover disabled:opacity-40"
           >
             {sending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

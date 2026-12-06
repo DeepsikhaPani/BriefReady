@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   Plus,
-  Sparkles,
+  FileSearch,
   FileText,
   ListTree,
   HelpCircle,
@@ -91,7 +91,7 @@ function CommandPaletteDialog({
       case "Projects":
         return Plus;
       case "Analysis":
-        return Sparkles;
+        return FileSearch;
       case "Requirements":
         return ListTree;
       case "Questions":
@@ -113,18 +113,18 @@ function CommandPaletteDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/40 p-4 pt-20 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-20"
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#c3c6d7] bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-rule-strong bg-surface shadow-overlay"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-[#e2e8f0] px-4 py-3 dark:border-slate-800">
-          <Search className="h-4 w-4 text-[#64748b]" aria-hidden="true" />
+        <div className="flex items-center gap-2.5 border-b border-rule px-4 py-3">
+          <Search className="h-4 w-4 text-graphite" aria-hidden="true" />
           <input
             type="text"
             autoFocus
@@ -135,9 +135,9 @@ function CommandPaletteDialog({
             }}
             placeholder="Type a command or search requirements..."
             aria-label="Search commands"
-            className="w-full bg-transparent text-sm text-[#0d1c2e] placeholder:text-[#94a3b8] focus:outline-none dark:text-slate-100"
+            className="w-full bg-transparent text-sm text-ink placeholder:text-graphite focus:outline-none"
           />
-          <kbd className="rounded border border-[#e2e8f0] px-1.5 py-0.5 text-[10px] font-mono text-[#64748b] dark:border-slate-700">
+          <kbd className="rounded border border-rule px-1.5 py-0.5 text-[12px] font-mono text-graphite">
             ESC
           </kbd>
         </div>
@@ -148,7 +148,7 @@ function CommandPaletteDialog({
           className="max-h-80 overflow-y-auto p-2"
         >
           {filtered.length === 0 ? (
-            <li className="px-3 py-6 text-center text-xs text-[#64748b]">
+            <li className="px-3 py-6 text-center text-xs text-graphite">
               No matching commands found.
             </li>
           ) : (
@@ -167,15 +167,15 @@ function CommandPaletteDialog({
                   }}
                   className={`flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${
                     active
-                      ? "bg-[#eff4ff] text-[#004ac6] dark:bg-blue-950/60 dark:text-blue-300"
-                      : "text-[#0d1c2e] hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                      ? "bg-sunk text-action"
+                      : "text-ink hover:bg-sunk"
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon className="h-4 w-4 opacity-80" aria-hidden="true" />
                     <span className="font-medium">{cmd.label}</span>
                   </span>
-                  <span className="text-[11px] font-medium text-[#64748b]">
+                  <span className="text-[12px] font-medium text-graphite">
                     {cmd.category}
                   </span>
                 </li>

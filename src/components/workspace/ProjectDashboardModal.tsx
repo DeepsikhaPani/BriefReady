@@ -65,22 +65,22 @@ export function ProjectDashboardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Project Manager"
+      aria-label="Projects"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#c3c6d7] bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-rule-strong bg-surface shadow-overlay"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#e2e8f0] px-6 py-4 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-rule px-6 py-4">
           <div>
-            <h2 className="text-lg font-bold text-[#0d1c2e] dark:text-white">
+            <h2 className="text-lg font-bold text-ink">
               Projects Workspace ({projects.length})
             </h2>
-            <p className="text-xs text-[#434655] dark:text-slate-400">
+            <p className="text-xs text-graphite">
               Switch, search, duplicate, or manage your saved discovery projects.
             </p>
           </div>
@@ -88,16 +88,16 @@ export function ProjectDashboardModal({
             <button
               type="button"
               onClick={() => setShowNewForm((p) => !p)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1d4ed8]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
             >
               <Plus className="h-3.5 w-3.5" />
-              New Project
+              New project
             </button>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close project manager"
-              className="rounded-lg p-1.5 text-[#434655] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              className="rounded-lg p-1.5 text-graphite hover:bg-sunk"
             >
               <X className="h-4 w-4" />
             </button>
@@ -115,7 +115,7 @@ export function ProjectDashboardModal({
               setShowNewForm(false);
               onClose();
             }}
-            className="border-b border-[#e2e8f0] bg-[#f8f9ff] px-6 py-4 dark:border-slate-800 dark:bg-slate-800/50"
+            className="border-b border-rule bg-sunk px-6 py-4"
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <input
@@ -124,44 +124,44 @@ export function ProjectDashboardModal({
                 placeholder="Project name (e.g., Acme Portal Redesign)"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="rounded-lg border border-[#c3c6d7] bg-white px-3 py-2 text-sm text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="rounded-lg border border-rule-strong bg-surface px-3 py-2 text-sm text-ink focus:border-action focus:outline-none"
               />
               <input
                 type="text"
                 placeholder="Short description (optional)"
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                className="rounded-lg border border-[#c3c6d7] bg-white px-3 py-2 text-sm text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="rounded-lg border border-rule-strong bg-surface px-3 py-2 text-sm text-ink focus:border-action focus:outline-none"
               />
             </div>
             <div className="mt-3 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowNewForm(false)}
-                className="rounded-lg px-3 py-1.5 text-xs font-medium text-[#434655] hover:bg-slate-200/60"
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-graphite hover:bg-rule-strong/60"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-[#2563eb] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1d4ed8]"
+                className="rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
               >
-                Create Workspace
+                Create project
               </button>
             </div>
           </form>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#e2e8f0] px-6 py-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-2 border-b border-rule px-6 py-3">
           <div className="relative flex-1 min-w-[180px]">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#64748b]" />
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-graphite" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search projects..."
               aria-label="Search projects"
-              className="w-full rounded-lg border border-[#c3c6d7] py-1.5 pl-8 pr-3 text-xs text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="w-full rounded-lg border border-rule-strong py-1.5 pl-8 pr-3 text-xs text-ink focus:border-action focus:outline-none"
             />
           </div>
           <select
@@ -170,7 +170,7 @@ export function ProjectDashboardModal({
               setStatusFilter(e.target.value as ProjectStatus | "all")
             }
             aria-label="Filter by status"
-            className="rounded-lg border border-[#c3c6d7] bg-white px-2.5 py-1.5 text-xs text-[#0d1c2e] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
           >
             <option value="all">All Statuses</option>
             <option value="draft">Draft</option>
@@ -190,7 +190,7 @@ export function ProjectDashboardModal({
               )
             }
             aria-label="Sort projects"
-            className="rounded-lg border border-[#c3c6d7] bg-white px-2.5 py-1.5 text-xs text-[#0d1c2e] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
           >
             <option value="lastAccessedAt">Recently Accessed</option>
             <option value="updatedAt">Last Modified</option>
@@ -208,8 +208,8 @@ export function ProjectDashboardModal({
                 key={proj.id}
                 className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
                   isActive
-                    ? "border-[#2563eb] bg-[#eff4ff]/60 dark:border-blue-500 dark:bg-blue-950/30"
-                    : "border-[#e2e8f0] bg-white hover:border-[#c3c6d7] dark:border-slate-800 dark:bg-slate-900"
+                    ? "border-action bg-sunk/60"
+                    : "border-rule bg-surface hover:border-rule-strong"
                 }`}
               >
                 <div className="min-w-0 flex-1">
@@ -219,7 +219,18 @@ export function ProjectDashboardModal({
                         type="text"
                         value={renameValue}
                         onChange={(e) => setRenameValue(e.target.value)}
-                        className="rounded-lg border border-[#2563eb] px-2.5 py-1 text-sm font-semibold text-[#0d1c2e] focus:outline-none dark:bg-slate-800 dark:text-white"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (renameValue.trim()) onRenameProject(proj.id, renameValue.trim());
+                            setRenamingId(null);
+                          } else if (e.key === "Escape") {
+                            e.stopPropagation();
+                            setRenamingId(null);
+                          }
+                        }}
+                        aria-label="Project name"
+                        className="rounded-lg border border-action px-2.5 py-1 text-sm font-semibold text-ink focus:outline-none"
                         autoFocus
                       />
                       <button
@@ -231,7 +242,7 @@ export function ProjectDashboardModal({
                           setRenamingId(null);
                         }}
                         aria-label="Save rename"
-                        className="rounded-lg bg-emerald-600 p-1.5 text-white"
+                        className="rounded-lg bg-confirmed p-1.5 text-action-ink"
                       >
                         <Check className="h-3.5 w-3.5" />
                       </button>
@@ -244,19 +255,19 @@ export function ProjectDashboardModal({
                           onSelectProject(proj.id);
                           onClose();
                         }}
-                        className="truncate text-left text-sm font-bold text-[#0d1c2e] hover:text-[#2563eb] dark:text-white"
+                        className="truncate text-left text-sm font-bold text-ink hover:text-action"
                       >
                         {proj.name}
                       </button>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="rounded-full bg-sunk px-2 py-0.5 text-[12px] font-semibold text-graphite">
                         {proj.status.replace("_", " ")}
                       </span>
                     </div>
                   )}
-                  <p className="mt-0.5 truncate text-xs text-[#434655] dark:text-slate-400">
+                  <p className="mt-0.5 truncate text-xs text-graphite">
                     {proj.description || "No description"}
                   </p>
-                  <p className="mt-1 text-[11px] text-[#64748b]">
+                  <p className="mt-1 text-[12px] text-graphite">
                     {reqCount} requirements · Updated{" "}
                     {new Date(proj.updatedAt).toLocaleString()}
                   </p>
@@ -270,7 +281,7 @@ export function ProjectDashboardModal({
                         onSelectProject(proj.id);
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#c3c6d7] px-2.5 py-1 text-xs font-medium text-[#0d1c2e] hover:bg-[#eff4ff] dark:border-slate-700 dark:text-slate-200"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rule-strong px-2.5 py-1 text-xs font-medium text-ink hover:bg-sunk"
                     >
                       <FolderOpen className="h-3.5 w-3.5" />
                       Open
@@ -284,7 +295,7 @@ export function ProjectDashboardModal({
                     }}
                     title="Rename project"
                     aria-label={`Rename ${proj.name}`}
-                    className="rounded-lg p-1.5 text-[#434655] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    className="rounded-lg p-1.5 text-graphite hover:bg-sunk"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                   </button>
@@ -293,7 +304,7 @@ export function ProjectDashboardModal({
                     onClick={() => onDuplicateProject(proj.id)}
                     title="Duplicate project"
                     aria-label={`Duplicate ${proj.name}`}
-                    className="rounded-lg p-1.5 text-[#434655] hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    className="rounded-lg p-1.5 text-graphite hover:bg-sunk"
                   >
                     <Copy className="h-3.5 w-3.5" />
                   </button>
@@ -305,9 +316,9 @@ export function ProjectDashboardModal({
                           onDeleteProject(proj.id);
                           setConfirmDeleteId(null);
                         }}
-                        className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700"
+                        className="rounded-lg bg-missing px-2.5 py-1 text-xs font-semibold text-action-ink hover:bg-missing"
                       >
-                        Confirm Delete
+                        Confirm delete
                       </button>
                     ) : (
                       <button
@@ -315,7 +326,7 @@ export function ProjectDashboardModal({
                         onClick={() => setConfirmDeleteId(proj.id)}
                         title="Delete project"
                         aria-label={`Delete ${proj.name}`}
-                        className="rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                        className="rounded-lg p-1.5 text-missing hover:bg-missing-wash"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

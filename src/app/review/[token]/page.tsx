@@ -3,26 +3,22 @@
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  AlertTriangle,
-  FileText,
-  Send,
-  ShieldCheck,
-  Loader2,
-  HelpCircle,
-} from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme/ThemeProvider";
+import { Wordmark } from "@/components/landing/Wordmark";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { inputClasses } from "@/components/ui/Field";
+import { cn } from "@/lib/cn";
 import type { SharedReviewPayload } from "@/lib/share/store";
 
 export default function ClientReviewPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center bg-[#f8f9ff] p-6">
-          <div className="flex items-center gap-2 text-sm text-[#434655]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#2563eb]" />
-            Loading client review workspace...
+        <main className="flex min-h-screen items-center justify-center bg-paper p-6">
+          <div role="status" className="flex items-center gap-2 text-[15px] text-graphite">
+            <Loader2 className="h-4 w-4 animate-spin text-action" aria-hidden="true" />
+            Loading the brief
           </div>
         </main>
       }
@@ -45,6 +41,7 @@ function ClientReviewContent() {
   const [approvals, setApprovals] = useState<
     Record<string, "approved" | "changes_requested">
   >({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -64,6 +61,8 @@ function ClientReviewContent() {
           setData(json as SharedReviewPayload);
           setAnswers((json as SharedReviewPayload).clientAnswers ?? {});
           setApprovals((json as SharedReviewPayload).clientApprovals ?? {});
+          setNotes((json as SharedReviewPayload).clientRequirementNotes ?? {});
+          if ((json as SharedReviewPayload).reviewerName) setClientName((json as SharedReviewPayload).reviewerName!);
         }
       } catch {
         if (!cancelled) setError("Network error while loading review.");
@@ -90,6 +89,9 @@ function ClientReviewContent() {
           clientName: clientName.trim() || "Client Reviewer",
           questionAnswers: answers,
           requirementApprovals: approvals,
+          requirementNotes: Object.fromEntries(
+            Object.entries(notes).map(([id, note]) => [id, approvals[id] === "changes_requested" ? note : ""])
+          ),
           overallStatus,
           comment: comment.trim() || undefined,
         }),
@@ -101,7 +103,7 @@ function ClientReviewContent() {
       }
       setData(json as SharedReviewPayload);
       setComment("");
-      setFeedback("Your review and answers have been saved.");
+      setFeedback("Saved. Your answers and requests have been sent.");
     } catch {
       setFeedback("Network error while saving review.");
     } finally {
@@ -111,10 +113,10 @@ function ClientReviewContent() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f8f9ff] p-6">
-        <div className="flex items-center gap-2 text-sm text-[#434655]">
-          <Loader2 className="h-4 w-4 animate-spin text-[#2563eb]" />
-          Loading client review workspace...
+      <main className="flex min-h-screen items-center justify-center bg-paper p-6">
+        <div role="status" className="flex items-center gap-2 text-[15px] text-graphite">
+          <Loader2 className="h-4 w-4 animate-spin text-action" aria-hidden="true" />
+          Loading the brief
         </div>
       </main>
     );
@@ -122,228 +124,227 @@ function ClientReviewContent() {
 
   if (error || !data) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-[#f8f9ff] p-6 text-center">
-        <AlertTriangle className="h-10 w-10 text-amber-600" />
-        <h1 className="mt-3 text-xl font-bold text-[#0d1c2e]">
-          Review Link Unavailable
+      <main className="flex min-h-screen flex-col items-center justify-center bg-paper p-6 text-center">
+        <Wordmark />
+        <h1 className="mt-8 text-[26px] font-semibold tracking-[-0.015em] text-ink">
+          This review link isn&apos;t available
         </h1>
-        <p className="mt-1 max-w-md text-sm text-[#434655]">
-          {error ?? "This share link may have expired or is invalid."}
+        <p className="mt-2 max-w-md text-[15px] text-graphite">
+          {error ?? "The link may have expired (links last 14 days) or been mistyped."} Ask the person who
+          sent it for a new one.
         </p>
-        <Link
-          href="/"
-          className="mt-5 rounded-lg bg-[#2563eb] px-4 py-2 text-sm font-medium text-white hover:bg-[#1d4ed8]"
-        >
-          Return to BriefReady
-        </Link>
+        <ButtonLink href="/" variant="secondary" className="mt-6">
+          Go to BriefReady
+        </ButtonLink>
       </main>
     );
   }
 
+  const statusLabel =
+    data.status === "approved"
+      ? "Approved"
+      : data.status === "changes_requested"
+        ? "Changes requested"
+        : "Waiting for your review";
+  const statusTone =
+    data.status === "approved"
+      ? "bg-confirmed-wash text-confirmed"
+      : data.status === "changes_requested"
+        ? "bg-unclear-wash text-unclear"
+        : "bg-sunk text-graphite";
+  const reviewedCount = data.requirements.filter((r) => approvals[r.id]).length;
+  const sectionClass = "rounded-xl border border-rule bg-surface p-5 sm:p-7";
+
   return (
-    <div className="min-h-screen bg-[#f8f9ff] text-[#0d1c2e] dark:bg-slate-950 dark:text-slate-100 transition-colors">
-      <header className="border-b border-[#e2e8f0] bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563eb] to-[#4b41e1] text-white">
-              <FileText className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">
-                BriefReady Client Review Mode
-              </p>
-              <h1 className="text-lg font-bold text-[#0d1c2e] dark:text-white">
-                {data.projectName}
-              </h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <ThemeSwitcher compact />
-            <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-              data.status === "approved"
-                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                : data.status === "changes_requested"
-                ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-                : "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
-            }`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Status: {data.status.replace("_", " ").toUpperCase()}
-          </span>
-          </div>
+    <div className="min-h-screen bg-paper text-ink">
+      <header className="border-b border-rule bg-surface">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-3 px-5 sm:px-8">
+          <Link href="/" aria-label="BriefReady home" className="rounded-md">
+            <Wordmark className="text-[20px]" />
+          </Link>
+          <ThemeSwitcher compact />
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-6 py-8">
-        <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs">
-          <h2 className="text-base font-bold text-[#0d1c2e]">
-            Project Overview
+      <main className="mx-auto max-w-4xl space-y-6 px-5 py-10 sm:px-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[14px] font-medium text-graphite">Client review</p>
+            <h1 className="mt-1 text-[33px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+              {data.projectName}
+            </h1>
+          </div>
+          <span
+            className={cn(
+              "inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold",
+              statusTone,
+            )}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+            {statusLabel}
+          </span>
+        </div>
+
+        <section aria-labelledby="overview-heading" className={sectionClass}>
+          <h2 id="overview-heading" className="text-[19px] font-semibold text-ink">
+            Project overview
           </h2>
-          <p className="mt-1.5 text-sm text-[#434655]">
+          <p className="mt-2 max-w-[65ch] text-[16px] leading-relaxed text-graphite">
             {data.projectDescription ||
               data.brief?.projectOverview.value ||
               "No overview provided."}
           </p>
-          <div className="mt-4">
-            <label className="block text-xs font-medium text-[#434655]">
-              Your Name
-              <input
-                type="text"
-                value={clientName}
-                onChange={(e) => setClientName(e.target.value)}
-                className="mt-1 w-full max-w-xs rounded-lg border border-[#c3c6d7] px-3 py-1.5 text-sm text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none"
-              />
-            </label>
-          </div>
+          <label htmlFor="client-name" className="mt-6 block text-[14px] font-medium text-ink">
+            Your name
+          </label>
+          <input
+            id="client-name"
+            type="text"
+            value={clientName}
+            onChange={(e) => setClientName(e.target.value)}
+            className={cn(inputClasses, "mt-1.5 max-w-xs")}
+          />
         </section>
 
-        <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs">
-          <h2 className="text-base font-bold text-[#0d1c2e]">
-            Requirements Review ({data.requirements.length})
-          </h2>
-          <p className="mt-1 text-xs text-[#434655]">
-            Review each extracted requirement and mark whether it is approved or
-            needs changes.
+        <section aria-labelledby="requirements-heading" className={sectionClass}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="requirements-heading" className="text-[19px] font-semibold text-ink">
+              Requirements
+            </h2>
+            <p className="text-[14px] text-graphite tabular-nums">
+              {reviewedCount} of {data.requirements.length} reviewed
+            </p>
+          </div>
+          <p className="mt-1 text-[15px] text-graphite">
+            Approve each requirement, or ask for a change if it doesn&apos;t match what you meant.
           </p>
-          <div className="mt-4 space-y-3">
-            {data.requirements.map((req) => (
-              <div
-                key={req.id}
-                className="rounded-xl border border-[#e2e8f0] p-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-mono text-[#64748b]">
-                      {req.id} · {req.category}
-                    </span>
-                    <h3 className="text-sm font-semibold text-[#0d1c2e]">
-                      {req.title}
-                    </h3>
-                    <p className="mt-1 text-xs text-[#434655]">
-                      {req.description}
+          <ul className="mt-5 divide-y divide-rule border-t border-rule">
+            {data.requirements.map((req) => {
+              const decision = approvals[req.id];
+              return (
+                <li key={req.id} className="grid gap-4 py-5 sm:grid-cols-[1fr_auto]">
+                  <div className="min-w-0">
+                    <p className="text-[13px] text-graphite">
+                      <span className="font-mono">{req.id}</span> <span aria-hidden="true">/</span> {req.category}
                     </p>
+                    <h3 className="mt-0.5 text-[16px] font-semibold text-ink">{req.title}</h3>
+                    <p className="mt-1 text-[15px] text-graphite">{req.description}</p>
                     {req.evidence && (
-                      <p className="mt-1.5 text-xs italic text-[#475569]">
-                        Evidence: &ldquo;{req.evidence}&rdquo;
-                      </p>
+                      <blockquote className="mt-3 border-l-2 border-rule-strong pl-3">
+                        <p className="font-serif-display text-[16px] leading-relaxed text-ink">
+                          <mark className={`mark mark-${req.status}`}>{req.evidence}</mark>
+                        </p>
+                        <footer className="mt-1 text-[13px] text-graphite">From your original message</footer>
+                      </blockquote>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setApprovals((prev) => ({
-                          ...prev,
-                          [req.id]: "approved",
-                        }))
-                      }
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                        approvals[req.id] === "approved"
-                          ? "bg-emerald-600 text-white"
-                          : "border border-[#e2e8f0] text-[#434655] hover:bg-emerald-50"
-                      }`}
+                  <div role="group" aria-label={`Decision for ${req.title}`} className="flex items-start gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-pressed={decision === "approved"}
+                      onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "approved" }))}
+                      className={cn(
+                        decision === "approved" &&
+                          "border-confirmed/50 bg-confirmed-wash text-confirmed hover:bg-confirmed-wash",
+                      )}
                     >
+                      {decision === "approved" && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                       Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setApprovals((prev) => ({
-                          ...prev,
-                          [req.id]: "changes_requested",
-                        }))
-                      }
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                        approvals[req.id] === "changes_requested"
-                          ? "bg-amber-600 text-white"
-                          : "border border-[#e2e8f0] text-[#434655] hover:bg-amber-50"
-                      }`}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-pressed={decision === "changes_requested"}
+                      onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "changes_requested" }))}
+                      className={cn(
+                        decision === "changes_requested" &&
+                          "border-unclear/50 bg-unclear-wash text-unclear hover:bg-unclear-wash",
+                      )}
                     >
-                      Request Change
-                    </button>
+                      Request a change
+                    </Button>
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                  {decision === "changes_requested" && (
+                    <div className="fade-in sm:col-span-2">
+                      <label htmlFor={`note-${req.id}`} className="block text-[14px] font-medium text-ink">
+                        What should change?
+                      </label>
+                      <textarea
+                        id={`note-${req.id}`}
+                        rows={2}
+                        value={notes[req.id] ?? ""}
+                        onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                        placeholder="For example: we need four pages, not three"
+                        className={cn(inputClasses, "mt-1.5 min-h-[64px] resize-y py-2.5")}
+                      />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </section>
 
-        <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs">
-          <div className="flex items-center gap-2">
-            <HelpCircle className="h-4 w-4 text-[#2563eb]" />
-            <h2 className="text-base font-bold text-[#0d1c2e]">
-              Clarification Questions ({data.clarificationQuestions.length})
-            </h2>
-          </div>
-          <div className="mt-4 space-y-4">
-            {data.clarificationQuestions.map((q, idx) => (
-              <div
-                key={q.id}
-                className="rounded-xl border border-[#e2e8f0] p-4"
-              >
-                <p className="text-sm font-semibold text-[#0d1c2e]">
-                  {idx + 1}. {q.question}
-                </p>
-                <p className="mt-1 text-xs text-[#434655]">{q.whyItMatters}</p>
-                <textarea
-                  rows={2}
-                  value={answers[q.id] ?? ""}
-                  onChange={(e) =>
-                    setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                  }
-                  placeholder="Enter your clarification answer..."
-                  className="mt-2 w-full rounded-lg border border-[#c3c6d7] p-2.5 text-sm text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none"
-                />
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-xs">
-          <h2 className="text-base font-bold text-[#0d1c2e]">
-            Overall Review &amp; Sign-off
+        <section aria-labelledby="questions-heading" className={sectionClass}>
+          <h2 id="questions-heading" className="text-[19px] font-semibold text-ink">
+            Questions for you
           </h2>
+          <p className="mt-1 text-[15px] text-graphite">
+            A few things weren&apos;t clear from your message. Short answers are fine.
+          </p>
+          <ol className="mt-5 space-y-6">
+            {data.clarificationQuestions.map((q, idx) => (
+              <li key={q.id}>
+                <label htmlFor={`answer-${q.id}`} className="flex gap-3 text-[16px] font-semibold text-ink">
+                  <span className="text-graphite tabular-nums">{idx + 1}.</span>
+                  <span>{q.question}</span>
+                </label>
+                <p className="mt-1 pl-7 text-[14px] text-graphite">{q.whyItMatters}</p>
+                <div className="mt-2 pl-7">
+                  <textarea
+                    id={`answer-${q.id}`}
+                    rows={2}
+                    value={answers[q.id] ?? ""}
+                    onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                    placeholder="Your answer"
+                    className={cn(inputClasses, "min-h-[72px] resize-y py-2.5")}
+                  />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section aria-labelledby="signoff-heading" className={sectionClass}>
+          <h2 id="signoff-heading" className="text-[19px] font-semibold text-ink">
+            Overall review and sign-off
+          </h2>
+          <label htmlFor="review-comment" className="mt-1 block text-[15px] text-graphite">
+            Anything else to add? Scope notes or changes go here.
+          </label>
           <textarea
+            id="review-comment"
             rows={3}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Add any additional notes, scope clarifications, or change requests..."
-            className="mt-3 w-full rounded-lg border border-[#c3c6d7] p-3 text-sm text-[#0d1c2e] focus:border-[#2563eb] focus:outline-none"
+            className={cn(inputClasses, "mt-3 min-h-[96px] resize-y py-2.5")}
           />
           {feedback && (
-            <p className="mt-2 text-xs font-medium text-[#2563eb]">
+            <p role="status" className="mt-3 text-[14px] font-medium text-ink">
               {feedback}
             </p>
           )}
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => submitReview("approved")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              Approve Project Brief
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => submitReview("changes_requested")}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
-            >
-              <AlertTriangle className="h-4 w-4" />
-              Request Modifications
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => submitReview()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#c3c6d7] bg-white px-4 py-2 text-sm font-medium text-[#0d1c2e] hover:bg-[#eff4ff] disabled:opacity-50"
-            >
-              <Send className="h-4 w-4" />
-              Save Answers Only
-            </button>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Button disabled={submitting} loading={submitting} onClick={() => submitReview("approved")}>
+              Approve the brief
+            </Button>
+            <Button variant="secondary" disabled={submitting} onClick={() => submitReview("changes_requested")}>
+              Request changes
+            </Button>
+            <Button variant="quiet" disabled={submitting} onClick={() => submitReview()}>
+              Save answers only
+            </Button>
           </div>
         </section>
       </main>

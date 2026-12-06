@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { saveSharedReview, SharedReviewPayload } from "@/lib/share/store";
+import { getSessionUser } from "@/lib/auth/server";
+import { getSharedReview, saveSharedReview, SharedReviewPayload } from "@/lib/share/store";
 
 const CreateShareSchema = z.object({
   projectId: z.string().min(1),
@@ -37,6 +38,11 @@ export async function POST(request: NextRequest) {
       ? parsed.data.existingToken
       : crypto.randomBytes(24).toString("hex");
 
+  // Re-sharing updates the snapshot but keeps everything the client already sent.
+  const previous = parsed.data.existingToken && token === parsed.data.existingToken
+    ? await getSharedReview(token)
+    : null;
+
   const payload: SharedReviewPayload = {
     token,
     projectId: parsed.data.projectId,
@@ -48,12 +54,17 @@ export async function POST(request: NextRequest) {
     requirements: parsed.data.requirements,
     clarificationQuestions: parsed.data.clarificationQuestions,
     brief: parsed.data.brief,
-    clientAnswers: {},
-    clientApprovals: {},
-    comments: [],
+    clientAnswers: previous?.clientAnswers ?? {},
+    clientApprovals: previous?.clientApprovals ?? {},
+    clientRequirementNotes: previous?.clientRequirementNotes ?? {},
+    comments: previous?.comments ?? [],
+    reviewerName: previous?.reviewerName,
+    clientUpdatedAt: previous?.clientUpdatedAt,
   };
 
-  await saveSharedReview(payload);
+  // A signed-in sharer owns the link, so it's included in their export and removed with their account.
+  const owner = await getSessionUser(request.headers);
+  await saveSharedReview(payload, { ownerId: owner?.id });
   return NextResponse.json({
     token,
     reviewPath: `/review/${token}`,

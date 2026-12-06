@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { FileSearch, Info, X } from "lucide-react";
+import { Info, X } from "lucide-react";
 
 interface EvidencePanelProps {
   originalRequest: string;
@@ -44,8 +44,9 @@ export function EvidencePanel({
       <>
         <span>{before}</span>
         <mark
+          key={activeEvidence}
           ref={markRef}
-          className="rounded bg-[#dbe1ff] px-1 py-0.5 font-medium text-[#00174b] ring-2 ring-[#2563eb]/50"
+          className="mark mark-confirmed mark-sweep"
         >
           {match}
         </mark>
@@ -55,56 +56,55 @@ export function EvidencePanel({
   };
 
   return (
-    <aside className="flex flex-col rounded-2xl border border-[#c3c6d7]/70 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]">
-      <div className="flex items-center justify-between gap-2 border-b border-[#c3c6d7]/50 px-4 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#eff4ff] text-[#2563eb]">
-            <FileSearch className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="font-display text-sm font-semibold text-[#0d1c2e]">
-              Original Client Request
-            </h2>
-            <p className="text-[11px] text-[#434655]">
-              Unchanged source text • Click any requirement to trace evidence
-            </p>
-          </div>
+    <aside
+      aria-labelledby="evidence-heading"
+      className="flex flex-col rounded-xl border border-rule bg-surface lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]"
+    >
+      <div className="flex items-start justify-between gap-2 border-b border-rule px-5 py-4">
+        <div>
+          <h2 id="evidence-heading" className="text-[16px] font-semibold text-ink">
+            The client&apos;s words
+          </h2>
+          <p className="mt-0.5 text-[13px] text-graphite">
+            Unedited. Select a requirement to see the line it came from.
+          </p>
         </div>
         {(activeEvidence || noEvidenceMessage) && (
           <button
             type="button"
             onClick={onClearHighlight}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#c3c6d7]/70 bg-[#f8f9ff] px-2.5 py-1 text-[11px] font-medium text-[#434655] transition hover:bg-[#eff4ff] hover:text-[#0d1c2e]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium text-graphite transition-colors hover:bg-sunk hover:text-ink"
           >
-            <X className="h-3 w-3" aria-hidden="true" />
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
             Clear
           </button>
         )}
       </div>
 
       {activeLabel && activeEvidence && (
-        <div className="border-b border-[#2563eb]/15 bg-[#eff4ff] px-4 py-2 text-xs text-[#00174b]">
-          <span className="font-semibold">Highlighting evidence for:</span>{" "}
-          {activeLabel}
-        </div>
+        <p className="border-b border-rule px-5 py-2.5 text-[13px] text-graphite">
+          Quoted for <span className="font-semibold text-ink">{activeLabel}</span>
+        </p>
       )}
 
       {noEvidenceMessage && (
-        <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+        <div className="flex items-start gap-2 border-b border-rule bg-unclear-wash px-5 py-3 text-[13px] text-unclear">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <div>
-            {activeLabel && (
-              <p className="font-semibold">{activeLabel}</p>
-            )}
+            {activeLabel && <p className="font-semibold">{activeLabel}</p>}
             <p>{noEvidenceMessage}</p>
           </div>
         </div>
       )}
 
-      <div className="overflow-y-auto p-4">
-        <div className="whitespace-pre-wrap rounded-xl border border-[#c3c6d7]/40 bg-[#f8f9ff] p-4 font-mono text-xs leading-relaxed text-[#0d1c2e] sm:text-[13px]">
-          {renderHighlightedText()}
-        </div>
+      <div className="overflow-y-auto px-5 py-5">
+        {originalRequest.trim() ? (
+          <p className="font-serif-display text-[17px] leading-[1.7] whitespace-pre-wrap text-ink">
+            {renderHighlightedText()}
+          </p>
+        ) : (
+          <p className="text-[14px] text-graphite">The request you paste will appear here, word for word.</p>
+        )}
       </div>
     </aside>
   );

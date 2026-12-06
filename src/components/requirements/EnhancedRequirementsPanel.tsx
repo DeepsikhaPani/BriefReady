@@ -8,7 +8,7 @@ import {
   GitBranch,
   Lightbulb,
   ShieldAlert,
-  Sparkles,
+  Table2,
   Wand2,
   Loader2,
   Trash2,
@@ -105,8 +105,8 @@ export function EnhancedRequirementsPanel({
   const analysis = project.analysis;
   if (!analysis) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#c3c6d7] bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
-        <p className="text-sm font-medium text-[#434655] dark:text-slate-300">
+      <div className="rounded-2xl border border-dashed border-rule-strong bg-surface p-10 text-center">
+        <p className="text-sm font-medium text-graphite">
           Run a client request analysis first to inspect requirements,
           contradictions, duplicates, dependencies, and risks.
         </p>
@@ -152,74 +152,54 @@ export function EnhancedRequirementsPanel({
 
   return (
     <div className="space-y-5">
-      {/* Explainable Completeness Banner */}
-      <section className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-sm font-bold text-[#0d1c2e] dark:text-white">
-              Explainable Requirements Completeness:{" "}
-              <span className="text-[#2563eb]">
-                {completeness.overallPercentage}%
-              </span>
-            </h2>
-            <p className="mt-0.5 text-xs text-[#434655] dark:text-slate-400">
-              {completeness.methodologyNote}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">
-              Confirmed: {completeness.confirmedCount}
-            </span>
-            <span className="rounded-full bg-amber-50 px-2.5 py-1 font-medium text-amber-800">
-              Unclear: {completeness.unclearCount}
-            </span>
-            <span className="rounded-full bg-rose-50 px-2.5 py-1 font-medium text-rose-700">
-              Missing: {completeness.missingCount}
-            </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
-              Open Questions: {completeness.unresolvedQuestionsCount}
-            </span>
-          </div>
+      {/* Completeness, with the factors behind the score */}
+      <section className="rounded-xl border border-rule bg-surface p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          <h2 className="text-[16px] font-semibold text-ink">
+            Completeness <span className="tabular-nums text-graphite">{completeness.overallPercentage}%</span>
+          </h2>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-graphite">
+            <span><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-confirmed" aria-hidden="true" />{completeness.confirmedCount} confirmed</span>
+            <span><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-unclear" aria-hidden="true" />{completeness.unclearCount} unclear</span>
+            <span><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-missing" aria-hidden="true" />{completeness.missingCount} missing</span>
+            <span>{completeness.unresolvedQuestionsCount} open questions</span>
+          </p>
         </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-4">
+        <p className="mt-1 max-w-[70ch] text-[13px] text-graphite">{completeness.methodologyNote}</p>
+        <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-rule pt-4 sm:grid-cols-2 2xl:grid-cols-4">
           {completeness.factors.map((f) => (
-            <div
-              key={f.label}
-              className="rounded-xl border border-[#e2e8f0] bg-[#f8f9ff] p-2.5 dark:border-slate-800 dark:bg-slate-800/40"
-            >
-              <div className="flex items-center justify-between text-xs font-semibold text-[#0d1c2e] dark:text-white">
+            <div key={f.label} className="min-w-0">
+              <dt className="flex items-baseline justify-between gap-3 text-[14px] font-medium text-ink">
                 <span>{f.label}</span>
-                <span className="tabular-nums text-[#2563eb]">
+                <span className="shrink-0 tabular-nums text-graphite">
                   {f.score}/{f.maxScore}
                 </span>
-              </div>
-              <p className="mt-1 text-[11px] text-[#434655] dark:text-slate-400">
-                {f.detail}
-              </p>
+              </dt>
+              <dd className="mt-0.5 text-[13px] text-graphite">{f.detail}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       </section>
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#e2e8f0] bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-rule bg-surface p-1.5">
         {[
           {
             id: "matrix" as const,
-            label: "Engineering Matrix",
-            icon: Sparkles,
+            label: "Engineering matrix",
+            icon: Table2,
             count: analysis.requirements.length,
           },
           {
             id: "missing_ambiguities" as const,
-            label: "Missing & Ambiguities",
+            label: "Missing and unclear",
             icon: AlertTriangle,
             count:
               analysis.missingInformation.length + analysis.ambiguities.length,
           },
           {
             id: "evidence_cards" as const,
-            label: "Category Cards",
+            label: "By category",
             icon: CheckCircle2,
           },
           {
@@ -236,7 +216,7 @@ export function EnhancedRequirementsPanel({
           },
           {
             id: "assumptions_deps" as const,
-            label: "Assumptions & Deps",
+            label: "Assumptions",
             icon: GitBranch,
             count: project.assumptions.length + project.dependencies.length,
           },
@@ -256,18 +236,18 @@ export function EnhancedRequirementsPanel({
               onClick={() => setSubView(tab.id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 active
-                  ? "bg-[#2563eb] text-white"
-                  : "text-[#434655] hover:bg-[#eff4ff] dark:text-slate-300 dark:hover:bg-slate-800"
+                  ? "bg-action text-action-ink"
+                  : "text-graphite hover:bg-sunk"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
               {tab.label}
               {typeof tab.count === "number" && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                  className={`rounded-full px-1.5 py-0.5 text-[12px] tabular-nums ${
                     active
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      ? "bg-action-ink/20 text-action-ink"
+                      : "bg-sunk text-graphite"
                   }`}
                 >
                   {tab.count}
@@ -280,7 +260,7 @@ export function EnhancedRequirementsPanel({
 
       {/* Change Impact Confirmation Banner */}
       {impactTarget && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+        <div className="rounded-2xl border border-unclear/35 bg-unclear-wash p-4 text-xs text-unclear">
           <p className="font-bold">
             Change Impact Analysis: Deleting &ldquo;{impactTarget.requirementTitle}&rdquo;
           </p>
@@ -310,14 +290,14 @@ export function EnhancedRequirementsPanel({
                 onDeleteRequirement(impactTarget.requirementId);
                 setImpactTarget(null);
               }}
-              className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700"
+              className="rounded-lg bg-missing px-3 py-1.5 font-semibold text-action-ink hover:bg-missing"
             >
-              Confirm Remove Requirement
+              Confirm removal
             </button>
             <button
               type="button"
               onClick={() => setImpactTarget(null)}
-              className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 font-medium"
+              className="rounded-lg border border-unclear/35 bg-surface px-3 py-1.5 font-medium"
             >
               Cancel
             </button>
@@ -327,43 +307,43 @@ export function EnhancedRequirementsPanel({
 
       {subView === "missing_ambiguities" && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="text-sm font-bold text-[#0d1c2e] dark:text-white">
+          <div className="rounded-2xl border border-rule bg-surface p-5">
+            <h3 className="text-sm font-bold text-ink">
               Missing Project Details ({analysis.missingInformation.length})
             </h3>
-            <p className="mt-0.5 text-xs text-[#434655] dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-graphite">
               Essential gaps identified in the client request that need
               clarification.
             </p>
             <div className="mt-3 space-y-2.5">
               {analysis.missingInformation.length === 0 ? (
-                <p className="text-xs text-[#64748b]">
+                <p className="text-xs text-graphite">
                   No critical missing details detected.
                 </p>
               ) : (
                 analysis.missingInformation.map((m) => (
                   <div
                     key={m.id}
-                    className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs dark:border-amber-900 dark:bg-amber-950/30"
+                    className="rounded-xl border border-unclear/35 bg-unclear-wash/60 p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-[#0d1c2e] dark:text-white">
+                      <span className="font-bold text-ink">
                         {m.field}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${
                           m.priority === "high"
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-amber-100 text-amber-900"
+                            ? "bg-missing-wash text-missing"
+                            : "bg-unclear-wash text-unclear"
                         }`}
                       >
                         {m.priority === "high" ? "Blocking" : m.priority}
                       </span>
                     </div>
-                    <p className="mt-1 text-[#434655] dark:text-slate-300">
+                    <p className="mt-1 text-graphite">
                       {m.reason}
                     </p>
-                    <p className="mt-1 font-medium text-[#2563eb] dark:text-blue-400">
+                    <p className="mt-1 font-medium text-action">
                       Ask: {m.question}
                     </p>
                   </div>
@@ -372,38 +352,38 @@ export function EnhancedRequirementsPanel({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="text-sm font-bold text-[#0d1c2e] dark:text-white">
+          <div className="rounded-2xl border border-rule bg-surface p-5">
+            <h3 className="text-sm font-bold text-ink">
               Ambiguous Statements ({analysis.ambiguities.length})
             </h3>
-            <p className="mt-0.5 text-xs text-[#434655] dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-graphite">
               Vague terms lacking measurable criteria. Click to highlight source
               text.
             </p>
             <div className="mt-3 space-y-2.5">
               {analysis.ambiguities.length === 0 ? (
-                <p className="text-xs text-[#64748b]">
+                <p className="text-xs text-graphite">
                   No ambiguous wording detected.
                 </p>
               ) : (
                 analysis.ambiguities.map((a) => (
                   <div
                     key={a.id}
-                    className="rounded-xl border border-violet-200 bg-violet-50/60 p-3 text-xs dark:border-violet-900 dark:bg-violet-950/30"
+                    className="rounded-xl border border-action bg-action-soft/60 p-3 text-xs"
                   >
                     <button
                       type="button"
                       onClick={() =>
                         onSelectEvidence(a.phrase, a.phrase, a.phraseVerified)
                       }
-                      className="font-bold text-violet-900 hover:underline dark:text-violet-300"
+                      className="font-bold text-action hover:underline"
                     >
                       &ldquo;{a.phrase}&rdquo;
                     </button>
-                    <p className="mt-1 text-[#434655] dark:text-slate-300">
+                    <p className="mt-1 text-graphite">
                       {a.issue}
                     </p>
-                    <p className="mt-1 text-[#0d1c2e] dark:text-slate-200">
+                    <p className="mt-1 text-ink">
                       <strong>Clarification:</strong> {a.clarification}
                     </p>
                   </div>
@@ -428,12 +408,12 @@ export function EnhancedRequirementsPanel({
             return (
               <div
                 key={req.id}
-                className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-2xl border border-rule bg-surface p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#64748b]">
+                      <span className="font-mono text-xs font-semibold text-graphite">
                         {req.id}
                       </span>
                       <button
@@ -445,28 +425,28 @@ export function EnhancedRequirementsPanel({
                             req.evidenceVerified
                           )
                         }
-                        className="text-left text-sm font-bold text-[#0d1c2e] hover:text-[#2563eb] dark:text-white"
+                        className="text-left text-sm font-bold text-ink hover:text-action"
                       >
                         {req.title}
                       </button>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                        className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
                           req.status === "confirmed"
-                            ? "bg-emerald-50 text-emerald-700"
+                            ? "bg-confirmed-wash text-confirmed"
                             : req.status === "unclear"
-                            ? "bg-amber-50 text-amber-800"
-                            : "bg-rose-50 text-rose-700"
+                            ? "bg-unclear-wash text-unclear"
+                            : "bg-missing-wash text-missing"
                         }`}
                       >
                         {req.status}
                       </span>
                       {meta && (
-                        <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                        <span className="rounded-full bg-action-soft px-2 py-0.5 text-[12px] font-medium text-action">
                           {meta.epistemicLabel.replace(/_/g, " ")}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-[#434655] dark:text-slate-300">
+                    <p className="mt-1 text-xs text-graphite">
                       {req.description}
                     </p>
                     {req.evidence && (
@@ -479,9 +459,10 @@ export function EnhancedRequirementsPanel({
                             req.evidenceVerified
                           )
                         }
-                        className="mt-1.5 text-left text-xs italic text-[#2563eb] hover:underline"
+                        className="group mt-2 block border-l-2 border-rule-strong pl-3 text-left font-serif-display text-[15px] leading-relaxed text-ink hover:border-action"
                       >
-                        Source evidence: &ldquo;{req.evidence}&rdquo;
+                        <span className="sr-only">Show in the request: </span>
+                        <span className="group-hover:underline group-hover:decoration-action/50">&ldquo;{req.evidence}&rdquo;</span>
                       </button>
                     )}
                   </div>
@@ -496,7 +477,7 @@ export function EnhancedRequirementsPanel({
                             .value as RequirementClassification,
                         })
                       }
-                      className="rounded-lg border border-[#c3c6d7] bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="rounded-lg border border-rule-strong bg-surface px-2 py-1 text-xs"
                     >
                       {CLASSIFICATIONS.map((c) => (
                         <option key={c} value={c}>
@@ -515,7 +496,7 @@ export function EnhancedRequirementsPanel({
                             moscowConfirmedByUser: true,
                           })
                         }
-                        className="rounded-lg border border-[#c3c6d7] bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="rounded-lg border border-rule-strong bg-surface px-2 py-1 text-xs"
                       >
                         {Object.entries(MOSCOW_LABELS).map(([k, v]) => (
                           <option key={k} value={k}>
@@ -524,10 +505,10 @@ export function EnhancedRequirementsPanel({
                         ))}
                       </select>
                       <span
-                        className={`text-[10px] font-medium ${
+                        className={`text-[12px] font-medium ${
                           meta?.moscowConfirmedByUser
-                            ? "text-emerald-700"
-                            : "text-amber-700"
+                            ? "text-confirmed"
+                            : "text-unclear"
                         }`}
                       >
                         {meta?.moscowConfirmedByUser
@@ -540,12 +521,12 @@ export function EnhancedRequirementsPanel({
                       type="button"
                       disabled={rewritingId === req.id}
                       onClick={() => handleRequestRewrite(req.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#c3c6d7] px-2.5 py-1 text-xs font-medium text-[#0d1c2e] hover:bg-[#eff4ff] disabled:opacity-50 dark:border-slate-700 dark:text-slate-200"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rule-strong px-2.5 py-1 text-xs font-medium text-ink hover:bg-sunk disabled:opacity-50"
                     >
                       {rewritingId === req.id ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
                       ) : (
-                        <Wand2 className="h-3 w-3 text-[#2563eb]" />
+                        <Wand2 className="h-3 w-3 text-action" />
                       )}
                       Rewrite
                     </button>
@@ -558,7 +539,7 @@ export function EnhancedRequirementsPanel({
                         )
                       }
                       aria-label={`Inspect impact and delete ${req.title}`}
-                      className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                      className="rounded-lg p-1.5 text-missing hover:bg-missing-wash"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -567,14 +548,14 @@ export function EnhancedRequirementsPanel({
 
                 {/* Suggested Rewrite Preview */}
                 {meta?.rewrittenSuggestion && !meta.rewrittenApproved && (
-                  <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs">
-                    <p className="font-semibold text-indigo-900">
+                  <div className="mt-3 rounded-xl border border-action bg-action-soft/70 p-3 text-xs">
+                    <p className="font-semibold text-ink">
                       Suggested Testable Rewrite (Pending Approval):
                     </p>
-                    <p className="mt-1 text-indigo-950">
+                    <p className="mt-1 text-ink">
                       {meta.rewrittenSuggestion}
                     </p>
-                    <p className="mt-1 text-[11px] text-indigo-700">
+                    <p className="mt-1 text-[12px] text-action">
                       Original preserved: &ldquo;
                       {meta.originalStatement ?? req.description}&rdquo;
                     </p>
@@ -584,9 +565,9 @@ export function EnhancedRequirementsPanel({
                         onClick={() =>
                           onApplyRewrite(req.id, meta.rewrittenSuggestion!)
                         }
-                        className="rounded-lg bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700"
+                        className="rounded-lg bg-action px-2.5 py-1 font-semibold text-action-ink hover:bg-action-hover"
                       >
-                        Approve Rewrite
+                        Approve rewrite
                       </button>
                       <button
                         type="button"
@@ -595,7 +576,7 @@ export function EnhancedRequirementsPanel({
                             rewrittenSuggestion: undefined,
                           })
                         }
-                        className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 font-medium text-indigo-900"
+                        className="rounded-lg border border-action bg-surface px-2.5 py-1 font-medium text-ink"
                       >
                         Dismiss
                       </button>
@@ -612,7 +593,7 @@ export function EnhancedRequirementsPanel({
                       onUpdateMeta(req.id, { notes: e.target.value })
                     }
                     placeholder="Add engineering or client notes for this requirement..."
-                    className="w-full rounded-lg border border-transparent bg-[#f8f9ff] px-2.5 py-1.5 text-xs text-[#0d1c2e] focus:border-[#c3c6d7] focus:bg-white focus:outline-none dark:bg-slate-800/50 dark:text-slate-200"
+                    className="w-full rounded-lg border border-transparent bg-sunk px-2.5 py-1.5 text-xs text-ink focus:border-rule-strong focus:bg-surface focus:outline-none"
                   />
                 </div>
               </div>
@@ -624,53 +605,53 @@ export function EnhancedRequirementsPanel({
       {subView === "contradictions" && (
         <div className="space-y-3">
           {project.contradictions.length === 0 ? (
-            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center text-sm text-[#434655]">
+            <div className="rounded-2xl border border-rule bg-surface p-8 text-center text-sm text-graphite">
               No conflicting client statements detected.
             </div>
           ) : (
             project.contradictions.map((c) => (
               <div
                 key={c.id}
-                className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs"
+                className="rounded-2xl border border-rule bg-surface p-5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-rose-700">
+                  <span className="rounded-full bg-missing-wash px-2.5 py-0.5 text-[12px] font-semibold text-missing">
                     {c.resolutionStatus}
                   </span>
                   <div className="flex gap-1.5">
                     <button
                       type="button"
                       onClick={() => onResolveContradiction(c.id, "resolved")}
-                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white"
+                      className="rounded-lg bg-confirmed px-2.5 py-1 text-xs font-medium text-action-ink"
                     >
-                      Mark Resolved
+                      Mark resolved
                     </button>
                     <button
                       type="button"
                       onClick={() => onResolveContradiction(c.id, "dismissed")}
-                      className="rounded-lg border border-[#c3c6d7] px-2.5 py-1 text-xs font-medium text-[#434655]"
+                      className="rounded-lg border border-rule-strong px-2.5 py-1 text-xs font-medium text-graphite"
                     >
                       Dismiss
                     </button>
                   </div>
                 </div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-xl bg-rose-50/60 p-3 text-xs">
-                    <p className="font-semibold text-rose-900">Statement A</p>
-                    <p className="mt-1 text-rose-950">&ldquo;{c.statementA}&rdquo;</p>
+                  <div className="rounded-xl bg-missing-wash/60 p-3 text-xs">
+                    <p className="font-semibold text-missing">Statement A</p>
+                    <p className="mt-1 text-missing">&ldquo;{c.statementA}&rdquo;</p>
                   </div>
-                  <div className="rounded-xl bg-amber-50/60 p-3 text-xs">
-                    <p className="font-semibold text-amber-900">Statement B</p>
-                    <p className="mt-1 text-amber-950">&ldquo;{c.statementB}&rdquo;</p>
+                  <div className="rounded-xl bg-unclear-wash/60 p-3 text-xs">
+                    <p className="font-semibold text-unclear">Statement B</p>
+                    <p className="mt-1 text-unclear">&ldquo;{c.statementB}&rdquo;</p>
                   </div>
                 </div>
-                <p className="mt-3 text-xs text-[#0d1c2e]">
+                <p className="mt-3 text-xs text-ink">
                   <strong>Inconsistency:</strong> {c.explanation}
                 </p>
-                <p className="mt-1 text-xs text-[#434655]">
+                <p className="mt-1 text-xs text-graphite">
                   <strong>Impact:</strong> {c.potentialImpact}
                 </p>
-                <p className="mt-1 text-xs text-[#2563eb]">
+                <p className="mt-1 text-xs text-action">
                   <strong>Suggested Clarification:</strong>{" "}
                   {c.suggestedQuestion}
                 </p>
@@ -683,7 +664,7 @@ export function EnhancedRequirementsPanel({
       {subView === "duplicates" && (
         <div className="space-y-3">
           {project.duplicateGroups.length === 0 ? (
-            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center text-sm text-[#434655]">
+            <div className="rounded-2xl border border-rule bg-surface p-8 text-center text-sm text-graphite">
               No overlapping or duplicate requirements detected.
             </div>
           ) : (
@@ -694,13 +675,13 @@ export function EnhancedRequirementsPanel({
               return (
                 <div
                   key={group.id}
-                  className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs"
+                  className="rounded-2xl border border-rule bg-surface p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#0d1c2e]">
+                    <p className="text-xs font-semibold text-ink">
                       {group.similarityReason}
                     </p>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-slate-700">
+                    <span className="rounded-full bg-sunk px-2.5 py-0.5 text-[12px] font-semibold text-graphite">
                       {group.status.replace("_", " ")}
                     </span>
                   </div>
@@ -708,13 +689,13 @@ export function EnhancedRequirementsPanel({
                     {items.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-xl border border-[#e2e8f0] p-3 text-xs"
+                        className="rounded-xl border border-rule p-3 text-xs"
                       >
-                        <p className="font-bold text-[#0d1c2e]">
+                        <p className="font-bold text-ink">
                           {item.id}: {item.title}
                         </p>
-                        <p className="mt-1 text-[#434655]">{item.description}</p>
-                        <p className="mt-1 italic text-[#64748b]">
+                        <p className="mt-1 text-graphite">{item.description}</p>
+                        <p className="mt-1 italic text-graphite">
                           Evidence: {item.evidence ?? "None"}
                         </p>
                       </div>
@@ -725,23 +706,23 @@ export function EnhancedRequirementsPanel({
                       <button
                         type="button"
                         onClick={() => onHandleDuplicate(group, "merged")}
-                        className="rounded-lg bg-[#2563eb] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1d4ed8]"
+                        className="rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
                       >
-                        Merge (Preserve All Evidence)
+                        Merge (keep all evidence)
                       </button>
                       <button
                         type="button"
                         onClick={() => onHandleDuplicate(group, "kept_separate")}
-                        className="rounded-lg border border-[#c3c6d7] px-3 py-1.5 text-xs font-medium text-[#0d1c2e]"
+                        className="rounded-lg border border-rule-strong px-3 py-1.5 text-xs font-medium text-ink"
                       >
-                        Keep Separate
+                        Keep separate
                       </button>
                       <button
                         type="button"
                         onClick={() => onHandleDuplicate(group, "dismissed")}
-                        className="rounded-lg px-3 py-1.5 text-xs font-medium text-[#64748b]"
+                        className="rounded-lg px-3 py-1.5 text-xs font-medium text-graphite"
                       >
-                        Dismiss False Positive
+                        Not a duplicate
                       </button>
                     </div>
                   )}
@@ -754,70 +735,70 @@ export function EnhancedRequirementsPanel({
 
       {subView === "assumptions_deps" && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
-            <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#0d1c2e]">
-              <Lightbulb className="h-4 w-4 text-amber-600" />
+          <div className="rounded-2xl border border-rule bg-surface p-5">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+              <Lightbulb className="h-4 w-4 text-unclear" />
               Unconfirmed Assumptions ({project.assumptions.length})
             </h3>
             <div className="mt-3 space-y-2.5">
               {project.assumptions.length === 0 ? (
-                <p className="text-xs text-[#434655]">
+                <p className="text-xs text-graphite">
                   All requirements are backed by verified client statements.
                 </p>
               ) : (
                 project.assumptions.map((a) => (
                   <div
                     key={a.id}
-                    className="rounded-xl border border-[#e2e8f0] p-3 text-xs"
+                    className="rounded-xl border border-rule p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800">
+                      <span className="rounded-full bg-unclear-wash px-2 py-0.5 text-[12px] font-semibold text-unclear">
                         {a.classification.replace(/_/g, " ")}
                       </span>
                       {!a.confirmed ? (
                         <button
                           type="button"
                           onClick={() => onConfirmAssumption(a.id)}
-                          className="text-xs font-semibold text-[#2563eb] hover:underline"
+                          className="text-xs font-semibold text-action hover:underline"
                         >
-                          Mark Client-Confirmed
+                          Mark client-confirmed
                         </button>
                       ) : (
-                        <span className="text-[11px] font-semibold text-emerald-700">
+                        <span className="text-[12px] font-semibold text-confirmed">
                           Confirmed
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 font-medium text-[#0d1c2e]">
+                    <p className="mt-1.5 font-medium text-ink">
                       {a.statement}
                     </p>
-                    <p className="mt-1 text-[#434655]">{a.rationale}</p>
+                    <p className="mt-1 text-graphite">{a.rationale}</p>
                   </div>
                 ))
               )}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
-            <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#0d1c2e]">
-              <GitBranch className="h-4 w-4 text-[#2563eb]" />
+          <div className="rounded-2xl border border-rule bg-surface p-5">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+              <GitBranch className="h-4 w-4 text-action" />
               Requirement Dependencies ({project.dependencies.length})
             </h3>
             <div className="mt-3 space-y-2.5">
               {project.dependencies.length === 0 ? (
-                <p className="text-xs text-[#434655]">
+                <p className="text-xs text-graphite">
                   No cross-requirement dependencies detected yet.
                 </p>
               ) : (
                 project.dependencies.map((d) => (
                   <div
                     key={d.id}
-                    className="rounded-xl border border-[#e2e8f0] bg-[#f8f9ff] p-3 text-xs"
+                    className="rounded-xl border border-rule bg-sunk p-3 text-xs"
                   >
-                    <div className="font-mono text-[11px] font-semibold text-[#2563eb]">
+                    <div className="font-mono text-[12px] font-semibold text-action">
                       {d.fromRequirementId} → {d.toRequirementId}
                     </div>
-                    <p className="mt-1 text-[#0d1c2e]">{d.relationship}</p>
+                    <p className="mt-1 text-ink">{d.relationship}</p>
                   </div>
                 ))
               )}
@@ -829,29 +810,29 @@ export function EnhancedRequirementsPanel({
       {subView === "risks" && (
         <div className="space-y-3">
           {project.risks.length === 0 ? (
-            <div className="rounded-2xl border border-[#e2e8f0] bg-white p-8 text-center text-sm text-[#434655]">
+            <div className="rounded-2xl border border-rule bg-surface p-8 text-center text-sm text-graphite">
               No major project risks flagged.
             </div>
           ) : (
             project.risks.map((risk) => (
               <div
                 key={risk.id}
-                className="rounded-2xl border border-[#e2e8f0] bg-white p-4 shadow-xs"
+                className="rounded-2xl border border-rule bg-surface p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${
                         risk.severity === "critical"
-                          ? "bg-rose-100 text-rose-800"
+                          ? "bg-missing-wash text-missing"
                           : risk.severity === "high"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-blue-100 text-blue-800"
+                          ? "bg-unclear-wash text-unclear"
+                          : "bg-action-soft text-action"
                       }`}
                     >
                       {risk.severity}
                     </span>
-                    <h3 className="text-sm font-bold text-[#0d1c2e]">
+                    <h3 className="text-sm font-bold text-ink">
                       {risk.title}
                     </h3>
                   </div>
@@ -859,23 +840,23 @@ export function EnhancedRequirementsPanel({
                     <button
                       type="button"
                       onClick={() => onUpdateRiskStatus(risk.id, "mitigated")}
-                      className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white"
+                      className="rounded-lg bg-confirmed px-2.5 py-1 text-xs font-medium text-action-ink"
                     >
                       Mitigated
                     </button>
                     <button
                       type="button"
                       onClick={() => onUpdateRiskStatus(risk.id, "accepted")}
-                      className="rounded-lg border border-[#c3c6d7] px-2.5 py-1 text-xs font-medium text-[#434655]"
+                      className="rounded-lg border border-rule-strong px-2.5 py-1 text-xs font-medium text-graphite"
                     >
                       Accept
                     </button>
                   </div>
                 </div>
-                <p className="mt-2 text-xs text-[#434655]">
+                <p className="mt-2 text-xs text-graphite">
                   {risk.explanation}
                 </p>
-                <p className="mt-1 text-xs text-[#2563eb]">
+                <p className="mt-1 text-xs text-action">
                   <strong>Recommended clarification:</strong>{" "}
                   {risk.recommendedClarification}
                 </p>

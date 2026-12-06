@@ -1,19 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  FileText,
-  Sparkles,
-  Trash2,
-  Loader2,
-  AlertCircle,
-  Zap,
-  BookOpen,
-  CheckCircle2,
-  HelpCircle,
-  AlertTriangle,
-  ClipboardCheck,
-} from "lucide-react";
+import { AlertCircle, Check, Loader2, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { MAX_REQUEST_LENGTH, MIN_REQUEST_LENGTH } from "@/lib/schemas/analysis";
 import { SAMPLE_BAKERY_REQUEST } from "@/lib/sample-request";
 
@@ -30,62 +19,32 @@ interface RequestInputProps {
 const EXAMPLE_PRESETS = [
   {
     id: "website",
-    label: "Website Development",
+    label: "Bakery website",
     text: SAMPLE_BAKERY_REQUEST,
   },
   {
     id: "ecommerce",
-    label: "E-commerce Platform",
+    label: "Coffee shop store",
     text: "We need an online store for our specialty coffee roastery. Customers should be able to browse single-origin beans, select grind size and subscription frequency, and pay via Stripe or Apple Pay. We also need an admin dashboard to manage inventory and shipping labels.",
   },
   {
     id: "mobile",
-    label: "Mobile Application",
+    label: "Fitness app",
     text: "Looking to build an iOS and Android fitness coaching app. Users should log daily workouts, watch short form-check videos, and message their assigned coach. We need push notifications for workout reminders and a clean dark-mode-friendly interface.",
   },
   {
     id: "bms",
-    label: "Business Management System",
+    label: "Logistics system",
     text: "We want a custom internal business management system for our 40-person logistics company. It needs role-based access for dispatchers and drivers, real-time delivery status tracking, automated PDF invoicing, and a weekly revenue summary.",
   },
 ] as const;
 
 const ANALYSIS_STAGES = [
-  {
-    id: "reading",
-    label: "Reading client requirements",
-    shortLabel: "Reading reqs...",
-    icon: BookOpen,
-    color: "text-[#2563eb]",
-  },
-  {
-    id: "extracting",
-    label: "Extracting confirmed information",
-    shortLabel: "Extracting info...",
-    icon: CheckCircle2,
-    color: "text-[#059669]",
-  },
-  {
-    id: "ambiguities",
-    label: "Identifying ambiguous statements",
-    shortLabel: "Ambiguities...",
-    icon: HelpCircle,
-    color: "text-[#4b41e1]",
-  },
-  {
-    id: "missing",
-    label: "Detecting missing decisions",
-    shortLabel: "Missing info...",
-    icon: AlertTriangle,
-    color: "text-[#6a1edb]",
-  },
-  {
-    id: "preparing",
-    label: "Preparing structured brief",
-    shortLabel: "Preparing brief",
-    icon: ClipboardCheck,
-    color: "text-[#2563eb]",
-  },
+  { id: "reading", label: "Reading the request" },
+  { id: "extracting", label: "Finding confirmed requirements" },
+  { id: "ambiguities", label: "Flagging vague wording" },
+  { id: "missing", label: "Spotting missing decisions" },
+  { id: "preparing", label: "Writing the brief" },
 ] as const;
 
 export function RequestInput({
@@ -140,209 +99,120 @@ export function RequestInput({
   };
 
   return (
-    <div className="editor-card rounded-2xl border border-[#c3c6d7]/70 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_1px_2px_rgba(15,23,42,0.02)] transition-all duration-300 sm:p-6">
-      {/* Card Header */}
-      <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <section
+      aria-labelledby="request-heading"
+      className="editor-card rounded-xl border border-rule bg-surface p-5 transition-colors sm:p-6"
+    >
+      <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <h2 className="font-display text-lg font-semibold tracking-tight text-[#0d1c2e]">
-            What does your client need?
-          </h2>
-          <p className="mt-0.5 text-[13px] text-[#434655]">
-            Paste an email, WhatsApp thread, or rough meeting notes below.
+          <h1 id="request-heading" className="text-[22px] font-semibold tracking-[-0.015em] text-ink">
+            What did the client ask for?
+          </h1>
+          <p className="mt-1 text-[14px] text-graphite">
+            Paste the email, chat thread or call notes exactly as you received them.
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmClear(false);
-              onLoadSample();
-            }}
-            disabled={isLoading}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#c3c6d7]/80 bg-white px-3 py-1.5 text-xs font-medium text-[#0d1c2e] transition-all duration-200 hover:bg-[#eff4ff] active:scale-95 disabled:opacity-50"
-          >
-            <FileText className="h-3.5 w-3.5 shrink-0 text-[#2563eb]" aria-hidden="true" />
-            <span>Load Sample Request</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleClearClick}
-            disabled={isLoading || charCount === 0}
-            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95 disabled:opacity-40 ${
-              confirmClear
-                ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                : "border-[#c3c6d7]/60 bg-white text-[#434655] hover:bg-rose-50/70 hover:text-rose-700"
-            }`}
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{confirmClear ? "Confirm Clear?" : "Clear"}</span>
-          </button>
-        </div>
+        <Button
+          variant="quiet"
+          size="sm"
+          onClick={handleClearClick}
+          disabled={isLoading || charCount === 0}
+          className={confirmClear ? "text-missing hover:bg-missing-wash" : "text-graphite"}
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          {confirmClear ? "Click again to clear" : "Clear"}
+        </Button>
       </div>
 
-      {/* Spacious Textarea */}
-      <div className="relative">
-        <label htmlFor="project-request-input" className="sr-only">
-          Client Project Request
-        </label>
-        <textarea
-          id="project-request-input"
-          rows={8}
-          value={value}
-          onChange={(e) => {
-            setConfirmClear(false);
-            onChange(e.target.value);
-          }}
-          disabled={isLoading}
-          maxLength={MAX_REQUEST_LENGTH}
-          placeholder={`Example: "Build a modern website for our local bakery. It should have a homepage, menu page, and contact page. Customers should be able to view our products and contact us through a form. Make the design simple and attractive. We need it quickly. We will provide the product photographs."`}
-          className="min-h-[210px] w-full resize-y rounded-xl border border-[#c3c6d7]/70 bg-[#f8f9ff]/70 p-4 text-sm leading-relaxed text-[#0d1c2e] placeholder:text-[#737686] transition-colors duration-200 focus:border-[#2563eb] focus:bg-white focus:outline-none focus:ring-0 disabled:opacity-60"
-        />
-      </div>
+      <label htmlFor="project-request-input" className="sr-only">
+        Client request
+      </label>
+      <textarea
+        id="project-request-input"
+        rows={9}
+        value={value}
+        onChange={(e) => {
+          setConfirmClear(false);
+          onChange(e.target.value);
+        }}
+        disabled={isLoading}
+        maxLength={MAX_REQUEST_LENGTH}
+        aria-describedby="request-count"
+        placeholder="Hi! We need a website for our bakery with a menu and a contact form. Something modern. We need it quickly..."
+        className="font-serif-display min-h-[230px] w-full resize-y rounded-lg border border-rule-strong bg-surface p-4 text-[17px] leading-[1.65] text-ink placeholder:text-graphite/70 transition-colors focus:border-action focus:ring-3 focus:ring-action-soft focus:outline-none disabled:opacity-60"
+      />
 
-      {/* Footer Bar: Character Counter & Primary CTA */}
-      <div className="mt-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span
-            className={`tabular-nums font-medium ${
-              isTooLong ? "text-rose-600" : "text-[#434655]"
-            }`}
-          >
+      <div className="mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <p id="request-count" className="text-[13px] text-graphite">
+          <span className={`tabular-nums ${isTooLong ? "font-semibold text-missing" : ""}`}>
             {charCount.toLocaleString()} / {MAX_REQUEST_LENGTH.toLocaleString()} characters
           </span>
-          <span className="hidden h-3 w-px bg-[#c3c6d7]/60 sm:inline-block" />
-          <span className="hidden items-center gap-1 font-medium text-[#434655] sm:inline-flex">
-            <Zap className="h-3.5 w-3.5 text-[#2563eb]" aria-hidden="true" />
-            Zero hallucination mode
-          </span>
           {trimmedLen > 0 && trimmedLen < MIN_REQUEST_LENGTH && (
-            <span className="font-medium text-amber-700">
-              Enter at least {MIN_REQUEST_LENGTH} characters
-            </span>
+            <span className="ml-2 text-unclear">Add at least {MIN_REQUEST_LENGTH} characters.</span>
           )}
-        </div>
-
-        <button
-          type="button"
-          onClick={onAnalyze}
-          disabled={!canSubmit}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563eb] to-[#4b41e1] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:shadow-[0_6px_20px_-4px_rgba(37,99,235,0.45)] hover:opacity-95 active:scale-95 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Analysing Request...</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>Analyse Request</span>
-            </>
-          )}
-        </button>
+        </p>
+        <Button onClick={onAnalyze} disabled={!canSubmit} loading={isLoading} size="md">
+          {isLoading ? "Analyzing request" : "Analyze request"}
+        </Button>
       </div>
 
-      {/* Contextual Example Prompt Chips */}
-      <div className="mt-5 border-t border-[#c3c6d7]/50 pt-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#434655]">
-            Try an example:
-          </span>
-          {EXAMPLE_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              disabled={isLoading}
-              onClick={() => {
-                setConfirmClear(false);
-                onChange(preset.text);
-              }}
-              className="rounded-full border border-[#c3c6d7]/60 bg-[#eff4ff] px-3 py-1 text-xs font-medium text-[#0d1c2e] transition-all duration-200 hover:border-[#2563eb]/40 hover:bg-[#dbe1ff]/70 active:scale-95 disabled:opacity-50"
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-1 gap-y-2 border-t border-rule pt-4 text-[14px]">
+        <span className="mr-2 text-graphite">No message handy? Try one:</span>
+        {EXAMPLE_PRESETS.map((preset, i) => (
+          <button
+            key={preset.id}
+            type="button"
+            disabled={isLoading}
+            onClick={() => {
+              setConfirmClear(false);
+              if (i === 0) onLoadSample();
+              else onChange(preset.text);
+            }}
+            className="rounded-md px-2 py-1 font-medium text-action underline decoration-action/30 underline-offset-4 hover:decoration-action disabled:opacity-50"
+          >
+            {preset.label}
+          </button>
+        ))}
       </div>
 
-      {/* Analysis Pipeline Preview / Live Progress */}
-      <div
-        role={isLoading ? "status" : undefined}
-        aria-live={isLoading ? "polite" : undefined}
-        className="mt-4 rounded-xl border border-[#c3c6d7]/50 bg-[#eff4ff]/65 p-3.5 transition-colors duration-300"
-      >
-        <div className="mb-2.5 flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#434655]">
-            {isLoading ? "Live Analysis Pipeline" : "Analysis Pipeline Preview"}
-          </span>
-          {isLoading ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563eb]">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2563eb] opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#2563eb]" />
-              </span>
-              Analysing...
-            </span>
-          ) : error ? (
-            <span className="text-xs font-semibold text-rose-600">
-              Attention needed
-            </span>
-          ) : (
-            <span className="text-xs font-medium text-[#2563eb]">Ready</span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
+      {isLoading && (
+        <ol role="status" aria-live="polite" className="mt-4 space-y-1.5 border-t border-rule pt-4 text-[14px]">
           {ANALYSIS_STAGES.map((stage, idx) => {
-            const Icon = stage.icon;
-            const isActive = isLoading && activeStageIdx === idx;
-            const isPassed = isLoading && activeStageIdx > idx;
+            const isActive = activeStageIdx === idx;
+            const isPassed = activeStageIdx > idx;
             return (
-              <div
+              <li
                 key={stage.id}
-                title={stage.label}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-300 ${
-                  isActive
-                    ? "border-[#2563eb] bg-[#dbe1ff]/50 font-medium text-[#0d1c2e] shadow-xs"
-                    : isPassed
-                    ? "border-[#2563eb]/40 bg-white text-[#0d1c2e]"
-                    : "border-[#c3c6d7]/50 bg-white text-[#434655]"
-                }`}
+                className={`flex items-center gap-2.5 ${isActive ? "text-ink" : isPassed ? "text-graphite" : "text-graphite/60"}`}
               >
-                {isActive ? (
-                  <Loader2
-                    className="h-3.5 w-3.5 shrink-0 animate-spin text-[#2563eb]"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Icon
-                    className={`h-3.5 w-3.5 shrink-0 ${stage.color}`}
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{stage.label}</span>
-              </div>
+                <span className="flex h-4 w-4 items-center justify-center" aria-hidden="true">
+                  {isActive ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-action" />
+                  ) : isPassed ? (
+                    <Check className="h-4 w-4 text-confirmed" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-rule-strong" />
+                  )}
+                </span>
+                {stage.label}
+              </li>
             );
           })}
-        </div>
-      </div>
+        </ol>
+      )}
 
-      {/* Error Alert */}
       {error && (
         <div
           role="alert"
-          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+          className="mt-4 flex items-start gap-2.5 rounded-lg border border-missing/35 bg-missing-wash px-4 py-3 text-[14px] text-missing"
         >
-          <AlertCircle
-            className="mt-0.5 h-4 w-4 shrink-0 text-rose-600"
-            aria-hidden="true"
-          />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="space-y-0.5">
-            <p className="font-semibold">Could not complete analysis</p>
+            <p className="font-semibold">The analysis didn&apos;t finish</p>
             <p>{error}</p>
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

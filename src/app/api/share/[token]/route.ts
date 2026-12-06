@@ -9,6 +9,7 @@ const UpdateShareSchema = z.object({
   requirementApprovals: z
     .record(z.string(), z.enum(["approved", "changes_requested"]))
     .optional(),
+  requirementNotes: z.record(z.string(), z.string().max(1000)).optional(),
   overallStatus: z.enum(["approved", "changes_requested"]).optional(),
   comment: z.string().max(2000).optional(),
 });
@@ -75,6 +76,14 @@ export async function PATCH(
       ...existing.clientApprovals,
       ...(parsed.data.requirementApprovals ?? {}),
     },
+    clientRequirementNotes: Object.fromEntries(
+      Object.entries({
+        ...(existing.clientRequirementNotes ?? {}),
+        ...(parsed.data.requirementNotes ?? {}),
+      }).filter(([, note]) => note.trim().length > 0)
+    ),
+    reviewerName: parsed.data.clientName,
+    clientUpdatedAt: new Date().toISOString(),
     status: parsed.data.overallStatus ?? existing.status,
     comments: parsed.data.comment?.trim()
       ? [
