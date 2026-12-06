@@ -81,28 +81,36 @@ export function useTheme() {
   return useContext(ThemeContext);
 }
 
-export function ThemeSwitcher({ compact = false }: { compact?: boolean }) {
+export function ThemeSwitcher({
+  compact = false,
+  tone = "default",
+}: {
+  compact?: boolean;
+  /** "inverse" renders light on the dark blue landing hero. */
+  tone?: "default" | "inverse";
+}) {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
+  const label = isDark ? "Switch to light theme" : "Switch to dark theme";
 
   return (
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className="inline-flex items-center gap-1.5 rounded-full border border-[#c3c6d7]/80 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0d1c2e] shadow-2xs transition hover:bg-[#eff4ff] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+      aria-label={label}
+      title={label}
+      className={`inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] px-2 text-[13px] font-medium transition-colors ${
+        tone === "inverse"
+          ? "text-white/85 hover:bg-white/12 hover:text-white"
+          : "text-graphite hover:bg-sunk hover:text-ink"
+      }`}
     >
       {isDark ? (
-        <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+        <Sun className="h-4 w-4" aria-hidden="true" />
       ) : (
-        <Moon className="h-3.5 w-3.5 text-[#4b41e1]" aria-hidden="true" />
+        <Moon className="h-4 w-4" aria-hidden="true" />
       )}
-      {!compact && (
-        <span className="hidden sm:inline">
-          {isDark ? "Light" : "Dark"}
-        </span>
-      )}
+      {!compact && <span className="hidden sm:inline">{isDark ? "Light" : "Dark"}</span>}
     </button>
   );
 }

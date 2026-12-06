@@ -1,88 +1,490 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * BriefReady design tokens — "Marked-up brief".
+ * The client's words are set in a serif (Newsreader), BriefReady's voice in
+ * a sans (Instrument Sans). Highlighter marks are the only loud colour, and
+ * each one always means a requirement status.
+ */
 :root {
-  --background: #f8f9ff;
-  --foreground: #0d1c2e;
-  --surface: #f8f9ff;
-  --surface-card: #ffffff;
-  --surface-low: #eff4ff;
-  --primary: #2563eb;
-  --primary-deep: #004ac6;
-  --secondary: #4b41e1;
-  --tertiary: #6a1edb;
-  --border-subtle: #e2e8f0;
-  --border-variant: #c3c6d7;
+  --paper: #f4f5f2;
+  --surface: #ffffff;
+  --sunk: #eceee9;
+  --ink: #1a1f2b;
+  --graphite: #555b6a;
+  --rule: #d8dbd4;
+  --rule-strong: #b9bdb4;
+  --action: #2440a8;
+  --action-hover: #1b3289;
+  --action-ink: #ffffff;
+  --action-soft: #e4e9f8;
+
+  --confirmed-fill: #bfe8cb;
+  --confirmed-ink: #1d6b3f;
+  --unclear-fill: #f6e27c;
+  --unclear-ink: #6e5400;
+  --missing-fill: #f5bbae;
+  --missing-ink: #a3321b;
+  --confirmed-wash: #eaf6ee;
+  --unclear-wash: #fbf5d6;
+  --missing-wash: #fbebe6;
+
+  --overlay-shadow: 0 18px 48px -12px rgb(26 31 43 / 0.28), 0 2px 6px rgb(26 31 43 / 0.08);
+
+  /* Legacy aliases kept so older inline styles resolve to the new system */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --surface-card: var(--surface);
+  --surface-low: var(--sunk);
+  --primary: var(--action);
+  --border-subtle: var(--rule);
+  --border-variant: var(--rule-strong);
 }
 
 .dark {
-  --background: #020617;
-  --foreground: #f1f5f9;
-  --surface: #020617;
-  --surface-card: #0f172a;
-  --surface-low: #1e293b;
-  --border-subtle: #1e293b;
-  --border-variant: #334155;
+  --paper: #14171d;
+  --surface: #1c2028;
+  --sunk: #181b22;
+  --ink: #e7e9e3;
+  --graphite: #a0a6b1;
+  --rule: #2c313b;
+  --rule-strong: #3d4350;
+  --action: #8aa0f2;
+  --action-hover: #a5b6f6;
+  --action-ink: #11162a;
+  --action-soft: #232b45;
+
+  --confirmed-fill: rgb(96 200 135 / 0.36);
+  --confirmed-ink: #86dba6;
+  --unclear-fill: rgb(233 207 90 / 0.34);
+  --unclear-ink: #ecd46a;
+  --missing-fill: rgb(240 138 114 / 0.36);
+  --missing-ink: #f39a84;
+  --confirmed-wash: rgb(96 200 135 / 0.1);
+  --unclear-wash: rgb(233 207 90 / 0.1);
+  --missing-wash: rgb(240 138 114 / 0.1);
+
+  --overlay-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-geist-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-graphite: var(--graphite);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-ink: var(--action-ink);
+  --color-action-soft: var(--action-soft);
+  --color-confirmed: var(--confirmed-ink);
+  --color-confirmed-fill: var(--confirmed-fill);
+  --color-unclear: var(--unclear-ink);
+  --color-unclear-fill: var(--unclear-fill);
+  --color-missing: var(--missing-ink);
+  --color-missing-fill: var(--missing-fill);
+  --color-confirmed-wash: var(--confirmed-wash);
+  --color-unclear-wash: var(--unclear-wash);
+  --color-missing-wash: var(--missing-wash);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Workspace density: smallest UI text is 12-13px, never 10-11px */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  /* Collapse Tailwind's radius scale onto the two-step system */
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
+  --shadow-overlay: var(--overlay-shadow);
+}
+
+html {
+  color-scheme: light;
+  scroll-padding-top: 5rem;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--paper);
+  color: var(--ink);
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection {
+  background: var(--unclear-fill);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
 }
 
 .font-display {
-  font-family: var(--font-geist-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-.font-serif-display {
-  font-family: var(--font-serif-display), Georgia, Cambria, "Times New Roman", serif;
+.font-serif-display,
+.font-quote {
+  font-family: var(--font-newsreader), Georgia, Cambria, "Times New Roman", serif;
+  font-optical-sizing: auto;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes fadeSlideUp {
+/* Highlighter marks: a slightly uneven band behind the text, like a real pen. */
+.mark {
+  --mark-fill: var(--unclear-fill);
+  color: inherit;
+  background-color: transparent;
+  background-image: linear-gradient(
+    100deg,
+    transparent 0.15em,
+    var(--mark-fill) 0.3em,
+    var(--mark-fill) calc(100% - 0.35em),
+    transparent calc(100% - 0.12em)
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 78%;
+  background-position: 0 62%;
+  padding: 0 0.16em;
+  margin: 0 -0.16em;
+  border-radius: 0.18em 0.4em 0.22em 0.35em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.mark-confirmed {
+  --mark-fill: var(--confirmed-fill);
+}
+
+.mark-unclear {
+  --mark-fill: var(--unclear-fill);
+}
+
+.mark-missing {
+  --mark-fill: var(--missing-fill);
+}
+
+/* The hero's single orchestrated moment: marks sweep on in sequence. */
+@keyframes markSweep {
+  from {
+    background-size: 0% 78%;
+  }
+  to {
+    background-size: 100% 78%;
+  }
+}
+
+@keyframes noteIn {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateX(-6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
-@keyframes orbFloat {
-  0%, 100% {
-    transform: translateY(0px) scale(1);
+.mark-sweep {
+  background-size: 0% 78%;
+  animation: markSweep 0.42s cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
+  animation-delay: var(--sweep-delay, 0s);
+}
+
+.note-in {
+  opacity: 0;
+  animation: noteIn 0.35s ease-out forwards;
+  animation-delay: var(--sweep-delay, 0s);
+}
+
+@keyframes recordingDot {
+  0%,
+  100% {
+    opacity: 1;
   }
   50% {
-    transform: translateY(-5px) scale(1.03);
+    opacity: 0.35;
   }
 }
 
-@keyframes orbPulse {
-  0%, 100% {
-    opacity: 0.55;
-    transform: scale(0.95);
+.recording-dot {
+  animation: recordingDot 1.2s ease-in-out infinite;
+}
+
+/* Kept as no-ops for any remaining legacy class names */
+.animate-fade-up,
+.animate-fade-up-delay-1,
+.animate-fade-up-delay-2,
+.animate-fade-up-delay-3 {
+  opacity: 1;
+}
+
+.editor-card:focus-within {
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px var(--action-soft);
+}
+
+details > summary {
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+
+/* ---------- Landing: horizon hero ---------- */
+:root {
+  --hero-top: #0d55b0;
+  --hero-mid: #123f86;
+  --hero-deep: #071a3d;
+  --ridge-back: #2a66b8;
+  --ridge-mid: #163f80;
+  --ridge-front: #0a2350;
+  --hero-ink: #ffffff;
+  --hero-muted: rgb(255 255 255 / 0.74);
+  --hero-line: rgb(255 255 255 / 0.16);
+}
+
+html.dark {
+  --hero-top: #0b3f88;
+  --hero-mid: #0c2d63;
+  --hero-deep: #050f26;
+  --ridge-back: #1d4f99;
+  --ridge-mid: #102f63;
+  --ridge-front: #07183a;
+}
+
+.hero-sky {
+  background:
+    radial-gradient(60% 55% at 50% 30%, rgb(140 190 255 / 0.28), transparent 70%),
+    linear-gradient(180deg, var(--hero-top) 0%, var(--hero-mid) 55%, var(--hero-deep) 100%);
+}
+
+@keyframes letterRise {
+  from {
+    transform: translate3d(0, 62%, 0);
+    opacity: 0;
   }
-  50% {
-    opacity: 0.9;
-    transform: scale(1.1);
+  to {
+    transform: none;
+    opacity: 1;
   }
 }
 
-@keyframes waveBar {
-  0%, 100% {
+@keyframes ridgeRise {
+  from {
+    transform: translate3d(0, 18%, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes heroFade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-letter {
+  display: inline-block;
+  animation: letterRise 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(0.2s + var(--i, 0) * 0.055s);
+}
+
+.hero-ridge {
+  animation: ridgeRise 1.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0s);
+}
+
+.hero-fade {
+  animation: heroFade 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0.9s);
+}
+
+/* Scroll-driven parallax: --p (0 to 1) is set on the hero while it scrolls away. */
+.parallax {
+  transform: translate3d(0, calc(var(--p, 0) * var(--shift, 0px)), 0);
+  will-change: transform;
+}
+
+/* Marks that fill in as the reader scrolls (story section). */
+.mark-scrub {
+  background-size: 0% 78%;
+  transition: background-size 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.mark-scrub[data-on] {
+  background-size: 100% 78%;
+}
+
+.note-scrub {
+  opacity: 0.18;
+  transform: translate3d(0, 6px, 0);
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.note-scrub[data-on] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Scroll reveal: only hidden once JS has confirmed the element is below the fold. */
+.reveal[data-pending] {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+}
+
+.reveal {
+  transition:
+    opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--d, 0s);
+}
+
+.rail-draw {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 1.4s cubic-bezier(0.65, 0, 0.35, 1) 0.2s;
+}
+
+[data-in] .rail-draw {
+  transform: scaleX(1);
+}
+
+/* Workspace motion. Each effect answers something the user did: changing section,
+   opening a panel, expanding a row, saving. */
+@keyframes wsEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ws-enter {
+  animation: wsEnter 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.ws-stagger > * {
+  animation: wsEnter 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+}
+
+@keyframes panelPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.assistant-pop {
+  transform-origin: bottom right;
+  animation: panelPop 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes drawerIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.drawer-in {
+  animation: drawerIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.2s ease-out both;
+}
+
+.toast-in {
+  animation: wsEnter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.meter-fill {
+  transition: width 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Smooth open and close for expandable rows without measuring heights. */
+.expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.expand[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.expand > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@keyframes voicePulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--missing-ink) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 16px transparent;
+  }
+}
+
+.voice-pulse {
+  animation: voicePulse 1.3s ease-out infinite;
+}
+
+@keyframes voiceBar {
+  0%,
+  100% {
     transform: scaleY(0.35);
   }
   50% {
@@ -90,68 +492,60 @@ body {
   }
 }
 
-@keyframes subtlePulse {
-  0%, 100% {
-    opacity: 0.65;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.animate-fade-up {
-  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.animate-fade-up-delay-1 {
-  opacity: 0;
-  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
-}
-
-.animate-fade-up-delay-2 {
-  opacity: 0;
-  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.16s forwards;
-}
-
-.animate-fade-up-delay-3 {
-  opacity: 0;
-  animation: fadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards;
-}
-
-.orb-float {
-  animation: orbFloat 5s ease-in-out infinite;
-}
-
-.orb-pulse {
-  animation: orbPulse 4s ease-in-out infinite;
-}
-
-.wave-bar {
-  animation: waveBar 1.2s ease-in-out infinite;
+.voice-bar {
   transform-origin: center;
-}
-
-.wave-bar-active {
-  animation: waveBar 0.55s ease-in-out infinite;
-  transform-origin: center;
-}
-
-.editor-card:focus-within {
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), 0 12px 32px -8px rgba(13, 28, 46, 0.08);
-  border-color: #2563eb;
+  animation: voiceBar 0.9s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 120ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up,
-  .animate-fade-up-delay-1,
-  .animate-fade-up-delay-2,
-  .animate-fade-up-delay-3,
-  .orb-float,
-  .orb-pulse,
-  .wave-bar,
-  .wave-bar-active {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .ws-enter,
+  .ws-stagger > *,
+  .assistant-pop,
+  .drawer-in,
+  .fade-in,
+  .toast-in,
+  .voice-pulse,
+  .voice-bar {
+    animation: none !important;
+  }
+
+  .mark-sweep,
+  .note-in,
+  .recording-dot,
+  .hero-letter,
+  .hero-ridge,
+  .hero-fade {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+    background-size: 100% 78% !important;
+  }
+
+  .parallax,
+  .reveal[data-pending] {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .mark-scrub,
+  .note-scrub {
+    background-size: 100% 78% !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .rail-draw {
+    transform: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }
