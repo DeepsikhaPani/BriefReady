@@ -117,14 +117,17 @@ export function RequestInput({
   // Never marks the final stage ("Preparing structured brief") complete before backend returns.
   useEffect(() => {
     if (!isLoading) {
-      setActiveStageIdx(-1);
-      return;
+      const resetTimer = setTimeout(() => setActiveStageIdx(-1), 0);
+      return () => clearTimeout(resetTimer);
     }
-    setActiveStageIdx(0);
+    const startTimer = setTimeout(() => setActiveStageIdx(0), 0);
     const interval = setInterval(() => {
       setActiveStageIdx((prev) => (prev < 3 ? prev + 1 : prev));
     }, 900);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(startTimer);
+      clearInterval(interval);
+    };
   }, [isLoading]);
 
   const handleClearClick = () => {

@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, Menu, X, ArrowRight } from "lucide-react";
+import { ArrowUpRight, FileText, Menu, X } from "lucide-react";
+import { ThemeSwitcher } from "@/components/theme/ThemeProvider";
 
 const NAV_LINKS = [
+  { label: "Home", href: "#" },
   { label: "Features", href: "#features" },
   { label: "How It Works", href: "#how-it-works" },
-  { label: "Benefits", href: "#benefits" },
   { label: "FAQ", href: "#faq" },
 ] as const;
 
@@ -16,7 +17,7 @@ export function LandingNavbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -24,52 +25,51 @@ export function LandingNavbar() {
 
   return (
     <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "border-b border-[#c3c6d7]/60 bg-white/85 shadow-[0_4px_24px_-8px_rgba(13,28,46,0.08)] backdrop-blur-md"
-          : "border-b border-transparent bg-white/60 backdrop-blur-sm"
+          ? "border-b border-white/15 bg-[#0a2351]/90 backdrop-blur-md shadow-lg dark:bg-slate-950/90"
+          : "bg-transparent"
       }`}
     >
-      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-8">
-        {/* Left: Brand & Tagline */}
-        <Link href="/" className="group flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563eb] via-[#4b41e1] to-[#6a1edb] text-white shadow-sm transition-transform duration-200 group-hover:scale-105">
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-8">
+        {/* Left Brand */}
+        <Link href="/" className="group flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-sm transition-transform group-hover:scale-105">
             <FileText className="h-[18px] w-[18px]" aria-hidden="true" />
           </div>
-          <div className="flex flex-col">
-            <span className="font-display text-lg font-bold tracking-tight text-[#0d1c2e] leading-none">
-              BriefReady
-            </span>
-            <span className="mt-0.5 hidden text-[11px] font-medium text-[#434655] sm:inline-block">
-              Clarity Before Development
-            </span>
-          </div>
+          <span className="font-display text-lg font-bold tracking-tight text-white">
+            briefready
+          </span>
         </Link>
 
-        {/* Center: Smooth Scroll Links */}
+        {/* Center Nav Links */}
         <nav
           aria-label="Landing page navigation"
           className="hidden items-center gap-7 md:flex"
         >
           {NAV_LINKS.map((item) => (
             <a
-              key={item.href}
+              key={item.label}
               href={item.href}
-              className="text-sm font-medium text-[#434655] transition-colors duration-200 hover:text-[#0d1c2e]"
+              className="text-xs font-medium text-white/80 transition-colors hover:text-white"
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        {/* Right: Primary CTA + Mobile Toggle */}
+        {/* Right Controls: Single Theme Toggle + Outlined Pill CTA */}
         <div className="flex items-center gap-2.5">
+          <ThemeSwitcher compact />
+
           <Link
             href="/workspace"
-            className="hidden items-center gap-1.5 rounded-xl bg-[#0d1c2e] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#1e293b] hover:shadow-md active:scale-95 sm:inline-flex"
+            className="hidden items-center gap-2 rounded-full border border-white/40 bg-white/10 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 sm:inline-flex"
           >
-            <span>Try BriefReady Free</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Open Workspace</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0a2351]">
+              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+            </span>
           </Link>
 
           <button
@@ -77,7 +77,7 @@ export function LandingNavbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#c3c6d7]/70 bg-white text-[#0d1c2e] transition hover:bg-[#eff4ff] md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/10 text-white md:hidden"
           >
             {mobileOpen ? (
               <X className="h-4 w-4" aria-hidden="true" />
@@ -88,16 +88,15 @@ export function LandingNavbar() {
         </div>
       </div>
 
-      {/* Mobile Menu Drawer */}
       {mobileOpen && (
-        <div className="border-t border-[#c3c6d7]/50 bg-white/95 px-4 py-4 backdrop-blur-md md:hidden">
-          <nav className="flex flex-col gap-1.5">
+        <div className="border-t border-white/15 bg-[#0a2351]/95 px-4 py-4 backdrop-blur-md md:hidden">
+          <div className="flex flex-col gap-3">
             {NAV_LINKS.map((item) => (
               <a
-                key={item.href}
+                key={item.label}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl px-3 py-2 text-sm font-medium text-[#0d1c2e] transition hover:bg-[#eff4ff]"
+                className="text-sm font-medium text-white/90"
               >
                 {item.label}
               </a>
@@ -105,12 +104,12 @@ export function LandingNavbar() {
             <Link
               href="/workspace"
               onClick={() => setMobileOpen(false)}
-              className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563eb] to-[#4b41e1] px-4 py-2.5 text-sm font-semibold text-white shadow-sm"
+              className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#0a2351]"
             >
-              <span>Try BriefReady Free</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              Open Workspace
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
-          </nav>
+          </div>
         </div>
       )}
     </header>

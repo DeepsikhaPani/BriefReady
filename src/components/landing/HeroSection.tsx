@@ -1,334 +1,327 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
-  AlertTriangle,
+  FileText,
   HelpCircle,
+  Layers,
   Sparkles,
-  MessageSquare,
-  FileCheck2,
-  CheckSquare,
-  Loader2,
 } from "lucide-react";
 
-type HeroStage = 0 | 1 | 2;
+const QUICK_PRESETS: Record<string, string> = {
+  "Mobile App":
+    "Looking to build an iOS and Android fitness coaching app with workout logging, form-check videos, coach messaging, and push notifications.",
+  "Web Platform":
+    "We need a modern B2B client portal with role-based access, analytics dashboard, Stripe billing, and automated PDF reporting.",
+  "E-Commerce":
+    "Build an online specialty store with product variants, subscription checkout via Stripe, inventory alerts, and order tracking.",
+};
 
-const HERO_STAGES = [
-  { id: 0 as HeroStage, label: "1. Client Message", short: "Client Message" },
-  { id: 1 as HeroStage, label: "2. AI Analysis", short: "AI Analysis" },
-  { id: 2 as HeroStage, label: "3. Structured Brief", short: "Structured Brief" },
+const SHOWCASE_SLIDES = [
+  [
+    {
+      title: "Evidence-Linked Specs",
+      subtitle: "100% Quote Verified",
+      badge: "Traceability",
+      gradient:
+        "from-sky-500 via-blue-600 to-indigo-900",
+      detail:
+        "Every extracted requirement links directly to exact client statements with zero fabricated claims.",
+    },
+    {
+      title: "Ambiguity & Conflict Radar",
+      subtitle: "Zero Hidden Gaps",
+      badge: "Intelligence",
+      gradient:
+        "from-emerald-500 via-teal-600 to-cyan-900",
+      detail:
+        "Automatically flags vague wording, missing decisions, and contradicting client requirements.",
+    },
+    {
+      title: "SRS, Stories & QA Export",
+      subtitle: "PDF · DOCX · Markdown",
+      badge: "Dev Ready",
+      gradient:
+        "from-amber-500 via-orange-600 to-rose-900",
+      detail:
+        "Generate 15-section SRS documents, user stories, test cases, and shareable client approval links.",
+    },
+  ],
+  [
+    {
+      title: "Interactive Clarifications",
+      subtitle: "Auto-Sync to Brief",
+      badge: "Workflow",
+      gradient:
+        "from-violet-500 via-purple-600 to-indigo-950",
+      detail:
+        "Answer client questions once and review proposed requirement updates before approving.",
+    },
+    {
+      title: "Context-Aware AI Copilot",
+      subtitle: "Voice & Text Assistant",
+      badge: "Gemini AI",
+      gradient:
+        "from-blue-500 via-indigo-600 to-slate-900",
+      detail:
+        "Extract confirmed decisions from conversations and generate actionable checklist tasks.",
+    },
+    {
+      title: "Version History & Sign-Off",
+      subtitle: "Full Audit Trail",
+      badge: "Governance",
+      gradient:
+        "from-teal-500 via-emerald-600 to-slate-900",
+      detail:
+        "Compare snapshots, analyze change impact, and collect client approval via secure links.",
+    },
+  ],
 ] as const;
 
 export function HeroSection() {
-  const [activeStage, setActiveStage] = useState<HeroStage>(0);
-  const [autoPlay, setAutoPlay] = useState(true);
+  const router = useRouter();
+  const [preset, setPreset] = useState<string>("Mobile App");
+  const [quickIdea, setQuickIdea] = useState<string>("");
+  const [slideIdx, setSlideIdx] = useState<number>(0);
 
-  useEffect(() => {
-    if (!autoPlay) return;
-    const timer = setInterval(() => {
-      setActiveStage((prev) => ((prev + 1) % 3) as HeroStage);
-    }, 3400);
-    return () => clearInterval(timer);
-  }, [autoPlay]);
+  const handleQuickAnalyze = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = quickIdea.trim() || QUICK_PRESETS[preset];
+    try {
+      window.sessionStorage.setItem("briefready_prefill_request", text);
+    } catch {
+      // Ignore storage errors
+    }
+    router.push("/workspace");
+  };
+
+  const activeCards = SHOWCASE_SLIDES[slideIdx];
 
   return (
-    <section className="relative overflow-hidden bg-white pt-10 pb-16 sm:pt-16 sm:pb-24">
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-8 lg:grid-cols-12 lg:gap-10">
-        {/* Left Column: Editorial Headline & CTAs (Reference-inspired asymmetric layout) */}
-        <div className="lg:col-span-6 animate-fade-up">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#c3c6d7]/80 bg-[#f8f9ff] px-3.5 py-1.5 shadow-2xs">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4b41e1] opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4b41e1]" />
-            </span>
-            <span className="text-[11px] font-semibold tracking-wider text-[#004ac6] uppercase">
-              AI-Powered Requirements Intelligence
-            </span>
+    <>
+      {/* TOP ATMOSPHERIC HERO (Triplio-inspired layout adapted for BriefReady) */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#0b4ea2] via-[#133b7a] to-[#081c3f] pt-24 pb-12 text-white sm:pt-28 sm:pb-16">
+        {/* Atmospheric radial glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-10 mx-auto h-80 max-w-4xl rounded-full bg-sky-300/20 blur-3xl"
+        />
+
+        {/* Massive Display Wordmark behind geometric horizon */}
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-8">
+          <div className="relative flex min-h-[210px] items-center justify-center overflow-hidden sm:min-h-[290px] lg:min-h-[340px]">
+            <h1
+              aria-label="BriefReady"
+              className="select-none text-center font-display text-[15vw] font-extrabold uppercase leading-none tracking-[-0.04em] text-white/95 sm:text-[13vw] lg:text-[156px]"
+            >
+              BRIEFREADY
+            </h1>
+
+            {/* Layered Mountain/Prism Horizon SVG Silhouette for depth */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1440 260"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full sm:h-48 lg:h-56"
+            >
+              <defs>
+                <linearGradient id="ridgeBack" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#1e56a0" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="#0a2351" stopOpacity="0.98" />
+                </linearGradient>
+                <linearGradient id="ridgeFront" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#143a73" stopOpacity="0.92" />
+                  <stop offset="100%" stopColor="#081c3f" stopOpacity="1" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M0,180 L180,95 L340,145 L520,55 L700,140 L920,65 L1120,130 L1300,75 L1440,135 L1440,260 L0,260 Z"
+                fill="url(#ridgeBack)"
+              />
+              <path
+                d="M0,210 L220,130 L420,185 L640,105 L860,175 L1080,115 L1260,170 L1440,120 L1440,260 L0,260 Z"
+                fill="url(#ridgeFront)"
+              />
+            </svg>
           </div>
 
-          <h1 className="font-display mb-5 text-4xl leading-[1.08] font-semibold tracking-[-0.03em] text-[#0d1c2e] sm:text-5xl lg:text-[54px]">
-            From vague client requests to{" "}
-            <span className="bg-gradient-to-r from-[#2563eb] via-[#4b41e1] to-[#6a1edb] bg-clip-text text-transparent">
-              crystal-clear project briefs.
-            </span>
-          </h1>
+          {/* Lower Hero Row: Subheadline Left + Floating White Pill Launcher Right */}
+          <div className="relative z-10 mt-4 grid items-center gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <h2 className="font-display text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl lg:text-[34px]">
+                Turn Vague Requests Into Build-Ready Specs.
+              </h2>
+            </div>
 
-          <p className="mb-8 max-w-xl text-base leading-relaxed text-[#434655] sm:text-lg">
-            Stop guessing what your clients actually want. BriefReady transforms
-            emails, WhatsApp messages, and scattered project notes into
-            structured requirements, meaningful clarification questions, and
-            actionable checklists.
-          </p>
+            <form
+              onSubmit={handleQuickAnalyze}
+              className="lg:col-span-7 flex flex-col gap-2 rounded-2xl bg-white p-2 text-[#0d1c2e] shadow-2xl sm:flex-row sm:items-center sm:rounded-full sm:p-2 sm:pl-5 dark:bg-slate-900 dark:text-white"
+            >
+              <div className="flex flex-1 flex-col gap-0.5 border-b border-slate-200 pb-2 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4 dark:border-slate-700">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
+                  Project Type
+                </span>
+                <select
+                  aria-label="Project type preset"
+                  value={preset}
+                  onChange={(e) => setPreset(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-[#0d1c2e] focus:outline-none dark:text-white"
+                >
+                  {Object.keys(QUICK_PRESETS).map((key) => (
+                    <option key={key} value={key} className="text-[#0d1c2e]">
+                      {key}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {/* Dual CTA Pairing inspired by reference */}
-          <div className="mb-6 flex flex-wrap items-center gap-3.5">
+              <div className="flex-[1.6] px-1 sm:px-3">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64748b]">
+                  Client Brief / Idea
+                </span>
+                <input
+                  type="text"
+                  value={quickIdea}
+                  onChange={(e) => setQuickIdea(e.target.value)}
+                  placeholder="Paste a rough idea or leave blank for sample..."
+                  aria-label="Client brief or idea"
+                  className="w-full bg-transparent text-xs font-medium text-[#0d1c2e] placeholder:text-[#94a3b8] focus:outline-none dark:text-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0d1c2e] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#1e293b] sm:rounded-full dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8]"
+              >
+                <span>Analyze Now</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </form>
+          </div>
+
+          {/* Bottom Hero Meta Strip */}
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-6 text-xs text-white/80">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="font-semibold text-white">
+                15+ SRS Sections Included
+              </span>
+              <div className="flex items-center gap-2">
+                {[Sparkles, CheckCircle2, HelpCircle, FileText].map(
+                  (Icon, i) => (
+                    <span
+                      key={i}
+                      className="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-white/10"
+                    >
+                      <Icon className="h-3.5 w-3.5 text-white" aria-hidden="true" />
+                    </span>
+                  )
+                )}
+              </div>
+            </div>
+            <p className="max-w-md text-xs leading-relaxed text-white/75">
+              Transform scattered client messages, emails, and voice notes into
+              evidence-linked requirements, clarification questions, and
+              development-ready specs.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* SECOND SECTION: 3-CARD CAPABILITY SHOWCASE (Triplio Destination Grid style) */}
+      <section className="bg-white py-14 sm:py-20 dark:bg-slate-950">
+        <div className="mx-auto max-w-7xl px-4 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-[#f8f9ff] px-3 py-1 text-[11px] font-semibold text-[#2563eb] dark:border-slate-800 dark:bg-slate-900 dark:text-blue-400">
+                <Layers className="h-3 w-3" />
+                Our Capabilities
+              </span>
+              <h2 className="mt-3 max-w-xl font-display text-3xl font-bold tracking-tight text-[#0d1c2e] sm:text-4xl dark:text-white">
+                Your Journey to Clear Requirements Begins Here
+              </h2>
+            </div>
+
             <Link
               href="/workspace"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4b41e1] via-[#2563eb] to-[#4b41e1] bg-[length:200%_auto] px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_24px_-6px_rgba(75,65,225,0.5)] transition-all duration-300 hover:bg-right hover:shadow-[0_10px_28px_-6px_rgba(37,99,235,0.55)] active:scale-95"
+              className="inline-flex items-center gap-2 rounded-full border border-[#c3c6d7] bg-white px-4 py-2 text-xs font-semibold text-[#0d1c2e] transition hover:bg-[#f8f9ff] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             >
-              <span>Analyze Your First Request</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <span>Explore Workspace</span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0d1c2e] text-white dark:bg-[#2563eb]">
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
             </Link>
-
-            <a
-              href="#how-it-works"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0d1c2e] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#1e293b] active:scale-95"
-            >
-              <span>Explore How It Works</span>
-            </a>
           </div>
 
-          <p className="text-xs font-medium text-[#434655]">
-            No account required · No unnecessary complexity · Built for clarity
-          </p>
-        </div>
-
-        {/* Right Column: Sculptural Light Prism Backdrop + Interactive 3-Stage Product Card */}
-        <div className="relative lg:col-span-6 animate-fade-up-delay-1">
-          {/* Luminous Orb + Ribbed Frosted Glass Backdrop (Reference signature visual) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-10 -right-8 -bottom-10 left-4 overflow-hidden rounded-3xl sm:left-8"
-          >
-            {/* Glowing Radial Orb */}
-            <div className="orb-pulse absolute top-1/2 left-1/3 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-tr from-[#2563eb]/45 via-[#4b41e1]/45 to-[#6a1edb]/40 blur-3xl sm:h-96 sm:w-96" />
-            <div className="orb-float absolute top-1/3 right-6 h-56 w-56 rounded-full bg-gradient-to-bl from-[#6a1edb]/30 via-[#2563eb]/25 to-transparent blur-2xl" />
-
-            {/* Vertical Ribbed Frosted Glass Flutes */}
-            <div className="absolute inset-y-0 right-0 flex w-2/3 opacity-80">
-              {Array.from({ length: 9 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-full flex-1 border-l border-white/60 bg-gradient-to-b from-white/35 via-white/10 to-white/40 backdrop-blur-[10px]"
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Foreground Floating Interactive Workflow Card */}
-          <div className="relative z-10 rounded-2xl border border-[#c3c6d7]/70 bg-white/90 p-5 shadow-[0_20px_50px_-12px_rgba(13,28,46,0.14)] backdrop-blur-xl sm:p-6">
-            {/* Interconnected Stage Selector with Animated Flow */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c6d7]/50 pb-4">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {HERO_STAGES.map((stage, idx) => {
-                  const isActive = activeStage === stage.id;
-                  return (
-                    <div key={stage.id} className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAutoPlay(false);
-                          setActiveStage(stage.id);
-                        }}
-                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all duration-200 ${
-                          isActive
-                            ? "bg-gradient-to-r from-[#2563eb] to-[#4b41e1] text-white shadow-xs"
-                            : "bg-[#eff4ff] text-[#434655] hover:bg-[#dbe1ff]/70 hover:text-[#0d1c2e]"
-                        }`}
-                      >
-                        {stage.short}
-                      </button>
-                      {idx < HERO_STAGES.length - 1 && (
-                        <ArrowRight
-                          className={`h-3 w-3 transition-colors ${
-                            activeStage > idx
-                              ? "text-[#2563eb]"
-                              : "text-[#c3c6d7]"
-                          }`}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#434655]">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Live Preview
-              </span>
-            </div>
-
-            {/* Stage 1: CLIENT MESSAGE */}
-            {activeStage === 0 && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#004ac6] uppercase">
-                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                    Stage 01 · Client Message
-                  </span>
-                  <span className="rounded-full bg-[#eff4ff] px-2.5 py-0.5 text-[11px] font-medium text-[#434655]">
-                    Unstructured Input
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-[#c3c6d7]/60 bg-[#f8f9ff] p-4">
-                  <p className="text-sm leading-relaxed text-[#0d1c2e]">
-                    &ldquo;We need a{" "}
-                    <span className="rounded bg-amber-100/90 px-1 font-medium text-amber-900">
-                      modern
-                    </span>{" "}
-                    website for our bakery. Customers should be able to{" "}
-                    <span className="rounded bg-emerald-100/90 px-1 font-medium text-emerald-900">
-                      see products and place orders
-                    </span>
-                    . Make it{" "}
-                    <span className="rounded bg-amber-100/90 px-1 font-medium text-amber-900">
-                      simple and attractive
-                    </span>
-                    .&rdquo;
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#434655]">
-                  <span>Detected: 2 vague adjectives, missing payment &amp; delivery scope</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAutoPlay(false);
-                      setActiveStage(1);
-                    }}
-                    className="font-semibold text-[#2563eb] hover:underline"
-                  >
-                    Next: AI Analysis →
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Stage 2: AI ANALYSIS */}
-            {activeStage === 1 && (
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#4b41e1] uppercase">
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    Stage 02 · AI Analysis
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#dbe1ff]/70 px-2.5 py-0.5 text-[11px] font-semibold text-[#004ac6]">
-                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    Verifying Evidence
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-xs">
-                    <div className="flex items-center gap-2 font-medium text-emerald-950">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                      <span>Extracting requirements</span>
-                    </div>
-                    <span className="font-semibold text-emerald-700">
-                      Verbatim quote linked
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 text-xs">
-                    <div className="flex items-center gap-2 font-medium text-amber-950">
-                      <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
-                      <span>Detecting ambiguity</span>
-                    </div>
-                    <span className="font-semibold text-amber-700">
-                      &ldquo;modern&rdquo;, &ldquo;simple&rdquo;
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/60 px-3.5 py-2.5 text-xs">
-                    <div className="flex items-center gap-2 font-medium text-rose-950">
-                      <HelpCircle className="h-4 w-4 text-rose-600" aria-hidden="true" />
-                      <span>Identifying missing decisions</span>
-                    </div>
-                    <span className="font-semibold text-rose-700">
-                      Payment, Delivery, Timeline
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAutoPlay(false);
-                      setActiveStage(2);
-                    }}
-                    className="text-xs font-semibold text-[#2563eb] hover:underline"
-                  >
-                    Next: Structured Brief →
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Stage 3: STRUCTURED BRIEF */}
-            {activeStage === 2 && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#004ac6] uppercase">
-                    <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Stage 03 · Structured Brief
-                  </span>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                    Brief Ready
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[#c3c6d7]/60 bg-[#f8f9ff] p-3">
-                    <p className="mb-1 text-[10px] font-semibold tracking-wider text-emerald-700 uppercase">
-                      Confirmed Requirement
-                    </p>
-                    <p className="text-xs font-medium text-[#0d1c2e]">
-                      Product catalog &amp; online ordering flow
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#c3c6d7]/60 bg-[#f8f9ff] p-3">
-                    <p className="mb-1 text-[10px] font-semibold tracking-wider text-amber-700 uppercase">
-                      Unclear Decision
-                    </p>
-                    <p className="text-xs font-medium text-[#0d1c2e]">
-                      Visual style (&ldquo;modern, simple, attractive&rdquo;)
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#c3c6d7]/60 bg-[#f8f9ff] p-3">
-                    <p className="mb-1 text-[10px] font-semibold tracking-wider text-rose-700 uppercase">
-                      Clarification Question
-                    </p>
-                    <p className="text-xs font-medium text-[#0d1c2e]">
-                      Will customers pay online or pay on pickup?
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#c3c6d7]/60 bg-[#f8f9ff] p-3">
-                    <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold tracking-wider text-[#2563eb] uppercase">
-                      <CheckSquare className="h-3 w-3" aria-hidden="true" />
-                      Actionable Checklist
-                    </p>
-                    <p className="text-xs font-medium text-[#0d1c2e]">
-                      [ ] Confirm bakery product catalog &amp; order flow
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Card Footer */}
-            <div className="mt-5 flex items-center justify-between border-t border-[#c3c6d7]/50 pt-3.5">
-              <span className="text-[11px] font-medium text-[#434655]">
-                Zero-hallucination evidence verification
-              </span>
+          {/* 3 Tall Rounded Visual Cards */}
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {activeCards.map((card) => (
               <Link
+                key={card.title}
                 href="/workspace"
-                className="inline-flex items-center gap-1 rounded-lg bg-[#eff4ff] px-3 py-1.5 text-xs font-semibold text-[#004ac6] transition hover:bg-[#dbe1ff]"
+                className={`group relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br ${card.gradient} p-6 text-white shadow-lg transition-transform duration-300 hover:-translate-y-1`}
               >
-                <span>Try in Workspace</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-semibold backdrop-blur-sm">
+                    {card.badge}
+                  </span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#0d1c2e] shadow-sm transition-transform group-hover:scale-110">
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                </div>
+
+                <div className="mt-12 space-y-2">
+                  <p className="text-xs leading-relaxed text-white/85">
+                    {card.detail}
+                  </p>
+                  <div className="pt-2 border-t border-white/20">
+                    <h3 className="text-lg font-bold tracking-tight">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs font-medium text-white/80">
+                      {card.subtitle}
+                    </p>
+                  </div>
+                </div>
               </Link>
-            </div>
+            ))}
+          </div>
+
+          {/* Carousel Controls */}
+          <div className="mt-8 flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                setSlideIdx((i) =>
+                  (i - 1 + SHOWCASE_SLIDES.length) % SHOWCASE_SLIDES.length
+                )
+              }
+              aria-label="Previous capabilities"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e8f0] bg-white text-[#0d1c2e] transition hover:bg-[#eff4ff] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <span className="text-xs font-medium text-[#64748b] dark:text-slate-400">
+              {slideIdx + 1} / {SHOWCASE_SLIDES.length}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setSlideIdx((i) => (i + 1) % SHOWCASE_SLIDES.length)
+              }
+              aria-label="Next capabilities"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e8f0] bg-white text-[#0d1c2e] transition hover:bg-[#eff4ff] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
