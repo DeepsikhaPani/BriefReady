@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { Geist, Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,11 +18,20 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-serif-display",
+  weight: "400",
+  style: ["normal", "italic"],
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
   title: "BriefReady — Project Brief Analysis & Requirements Clarification",
   description:
     "Transform vague client requests into evidence-linked, structured project briefs, prioritised clarification questions, and project-ready checklists.",
 };
+
+const themeInitScript = `(function(){try{var t=localStorage.getItem('briefready_theme_v1');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -31,10 +41,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} h-full scroll-smooth antialiased`}
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${instrumentSerif.variable} h-full scroll-smooth antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#f8f9ff] text-[#0d1c2e] font-sans selection:bg-[#dbe1ff] selection:text-[#00174b]">
-        {children}
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-[#f8f9ff] text-[#0d1c2e] dark:bg-slate-950 dark:text-slate-100 font-sans selection:bg-[#dbe1ff] selection:text-[#00174b] transition-colors">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

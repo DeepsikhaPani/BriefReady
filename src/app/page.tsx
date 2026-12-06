@@ -5,7 +5,7 @@ import { LandingShowcaseAndFaq } from "@/components/landing/LandingShowcaseAndFa
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0d1c2e]">
+    <div className="flex min-h-screen flex-col bg-white text-[#0d1c2e] dark:bg-slate-950 dark:text-slate-100 transition-colors">
       <LandingNavbar />
       <main className="flex-1">
         <HeroSection />

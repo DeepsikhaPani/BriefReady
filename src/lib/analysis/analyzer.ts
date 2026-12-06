@@ -155,11 +155,13 @@ export async function analyzeProjectRequest(
       });
     } catch (err) {
       await store.recordMetric("fallback");
-      const message =
-        err instanceof Error ? err.message : "Unknown Gemini API error";
+      console.warn(
+        "[BriefReady] Gemini analysis failed, using fallback:",
+        err instanceof Error ? err.message : "unknown_error"
+      );
       return runFallbackAnalysis(
         requestText,
-        `AI provider unavailable (${message}); used heuristic fallback analysis.`
+        "Full AI analysis is temporarily unavailable. Showing provisional offline analysis — you can retry anytime."
       );
     }
   }
@@ -182,11 +184,13 @@ export async function analyzeProjectRequest(
       });
     } catch (err) {
       await store.recordMetric("fallback");
-      const message =
-        err instanceof Error ? err.message : "Unknown OpenAI API error";
+      console.warn(
+        "[BriefReady] OpenAI analysis failed, using fallback:",
+        err instanceof Error ? err.message : "unknown_error"
+      );
       return runFallbackAnalysis(
         requestText,
-        `AI provider unavailable (${message}); used heuristic fallback analysis.`
+        "Full AI analysis is temporarily unavailable. Showing provisional offline analysis — you can retry anytime."
       );
     }
   }
