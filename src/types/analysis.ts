@@ -70,6 +70,49 @@ export interface ClarificationQuestion {
   impactArea: string;
   whyItMatters: string;
   sourceType: "ambiguity" | "missing" | "unclear_requirement";
+  /** Requirements this question would settle. Empty when it is about something not yet in scope. */
+  relatedRequirementIds?: string[];
+  /** Typical answers a client might give, offered as quick picks. Never treated as decided. */
+  answerOptions?: string[];
+}
+
+/** A fact a builder needs before quoting, and whether the client actually stated it. */
+export interface KeyFact {
+  id: string;
+  label: string;
+  value: string | null;
+  status: "stated" | "unclear" | "not_stated";
+  evidence: string | null;
+  evidenceVerified: boolean;
+}
+
+/** Something projects like this usually need that the client never mentioned. Never confirmed scope. */
+export interface ImpliedNeed {
+  id: string;
+  title: string;
+  why: string;
+  question: string;
+}
+
+export interface AnalysisRisk {
+  id: string;
+  title: string;
+  detail: string;
+  severity: "high" | "medium" | "low";
+  mitigation: string;
+  evidence: string | null;
+}
+
+export type NextActionKind = "ask_client" | "decide" | "prepare" | "plan";
+
+/** A concrete step the freelancer should take next, in order of importance. */
+export interface NextAction {
+  id: string;
+  title: string;
+  detail: string;
+  kind: NextActionKind;
+  priority: PriorityLevel;
+  questionIds: string[];
 }
 
 export interface ConfirmedDeliverableItem {
@@ -148,6 +191,11 @@ export interface AnalysisResult {
     needsClarification: UnclearDeliverableItem[];
   };
   brief: EditableProjectBrief;
+  /** Added in the richer analysis; absent on projects analyzed before it. */
+  keyFacts?: KeyFact[];
+  impliedNeeds?: ImpliedNeed[];
+  risks?: AnalysisRisk[];
+  nextActions?: NextAction[];
 }
 
 export interface AssistantPreferences {

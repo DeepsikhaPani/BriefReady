@@ -13,6 +13,8 @@ export interface SecOpsConfig {
   maxConcurrentAnalyses: number;
   aiDailyRequestLimit: number;
   aiMaxOutputTokens: number;
+  /** The full analysis returns far more JSON than a chat reply, so it gets its own, larger budget. */
+  aiAnalysisMaxOutputTokens: number;
   aiEnabled: boolean;
   redisUrl: string | undefined;
   hmacSecret: string;
@@ -36,6 +38,10 @@ export function getSecOpsConfig(): SecOpsConfig {
     aiMaxOutputTokens: parsePositiveInt(
       process.env.AI_MAX_OUTPUT_TOKENS,
       2500
+    ),
+    aiAnalysisMaxOutputTokens: parsePositiveInt(
+      process.env.AI_ANALYSIS_MAX_OUTPUT_TOKENS,
+      8192
     ),
     aiEnabled: process.env.AI_ENABLED?.toLowerCase() !== "false",
     redisUrl: process.env.REDIS_URL?.trim() || undefined,

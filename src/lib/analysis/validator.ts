@@ -17,6 +17,7 @@ import {
   RawAIAnalysisResponse,
   RawAIAnalysisResponseSchema,
 } from "@/lib/schemas/analysis";
+import { applyVagueGuard, enrichAnalysis } from "./enrich";
 
 const PRIORITY_ORDER: Record<PriorityLevel, number> = {
   high: 0,
@@ -145,7 +146,7 @@ export function validateAndBuildAnalysisResult(
     RawAIAnalysisResponseSchema.parse(rawInput);
 
   // 1. Validate requirements & verify every evidence quotation
-  const requirements: RequirementItem[] = parsed.requirements.map(
+  const extractedRequirements: RequirementItem[] = parsed.requirements.map(
     (req, index) => {
       const matchedEvidence = findExactEvidenceSubstring(
         originalRequest,
@@ -184,7 +185,7 @@ export function validateAndBuildAnalysisResult(
   );
 
   // 2. Validate ambiguities & verify phrase substrings
-  const ambiguities: AmbiguityItem[] = parsed.ambiguities.map((amb, index) => {
+  const extractedAmbiguities: AmbiguityItem[] = parsed.ambiguities.map((amb, index) => {
     const matchedPhrase = findExactEvidenceSubstring(
       originalRequest,
       amb.phrase
@@ -201,6 +202,13 @@ export function validateAndBuildAnalysisResult(
       priority: amb.priority,
     };
   });
+
+  // 2b. A requirement that rests on a vague word ("modern", "quickly") is not confirmed.
+  const { requirements, ambiguities } = applyVagueGuard(
+    extractedRequirements,
+    extractedAmbiguities,
+    originalRequest
+  );
 
   // 3. Validate missing information
   const missingInformation: MissingInfoItem[] = parsed.missing_information.map(
@@ -267,6 +275,8 @@ export function validateAndBuildAnalysisResult(
       impactArea: q.impactArea.trim() || "Project Scope",
       whyItMatters: q.whyItMatters.trim(),
       sourceType: q.sourceType,
+      relatedRequirementIds: q.related_requirement_ids,
+      answerOptions: q.answer_options.map((o) => o.trim()).filter(Boolean),
     });
   });
 
@@ -414,7 +424,7 @@ export function validateAndBuildAnalysisResult(
     (q) => q.priority === "high"
   ).length;
 
-  return {
+  return enrichAnalysis({
     analysisMode: meta.analysisMode,
     providerLabel: meta.providerLabel,
     fallbackReason: meta.fallbackReason,
@@ -439,5 +449,35 @@ export function validateAndBuildAnalysisResult(
       needsClarification: unclearDeliverables,
     },
     brief,
-  };
+    keyFacts: parsed.key_facts.map((f, i) => ({
+      id: `fact-${i + 1}`,
+      label: f.label.trim(),
+      value: f.value?.trim() || null,
+      status: f.status,
+      evidence: f.evidence ?? null,
+      evidenceVerified: false,
+    })),
+    impliedNeeds: parsed.implied_needs.map((n, i) => ({
+      id: `need-${i + 1}`,
+      title: n.title.trim(),
+      why: n.why.trim(),
+      question: n.question.trim(),
+    })),
+    risks: parsed.risks.map((r, i) => ({
+      id: `risk-${i + 1}`,
+      title: r.title.trim(),
+      detail: r.detail.trim(),
+      severity: r.severity,
+      mitigation: r.mitigation.trim(),
+      evidence: r.evidence ?? null,
+    })),
+    nextActions: parsed.next_actions.map((a, i) => ({
+      id: `act-${i + 1}`,
+      title: a.title.trim(),
+      detail: a.detail.trim(),
+      kind: a.kind,
+      priority: a.priority,
+      questionIds: a.question_ids,
+    })),
+  });
 }

@@ -50,6 +50,11 @@ const AssistantChatSchema = z.object({
       completed: z.number(),
     })
     .default({ total: 0, completed: 0 }),
+  keyFacts: z
+    .array(z.object({ label: z.string(), value: z.string().nullable(), status: z.string() }))
+    .max(20)
+    .default([]),
+  nextActions: z.array(z.string().max(200)).max(10).default([]),
   history: z
     .array(
       z.object({
@@ -61,11 +66,50 @@ const AssistantChatSchema = z.object({
     .default([]),
 });
 
+const SECTIONS = ["summary", "request", "requirements", "questions", "deliver"] as const;
+
+/** Changes the assistant can propose. The workspace shows each one and only applies it if the user approves. */
+const AssistantActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("answer_question"), questionId: z.string(), answer: z.string().min(1).max(1000) }),
+  z.object({ type: z.literal("record_decision"), text: z.string().min(1).max(500) }),
+  z.object({
+    type: z.literal("add_requirement"),
+    title: z.string().min(1).max(120),
+    description: z.string().max(600).default(""),
+  }),
+  z.object({ type: z.literal("open_section"), section: z.enum(SECTIONS) }),
+]);
+
+type AssistantAction = z.infer<typeof AssistantActionSchema>;
+
 const AssistantResponseSchema = z.object({
   reply: z.string().min(1),
   detectedDecision: z.string().nullable().optional(),
   suggestedFollowUps: z.array(z.string()).max(4).optional().default([]),
+  actions: z
+    .array(z.unknown())
+    .optional()
+    .default([])
+    .transform((list) =>
+      list.flatMap((a) => {
+        const parsed = AssistantActionSchema.safeParse(a);
+        return parsed.success ? [parsed.data] : [];
+      })
+    ),
 });
+
+const SECTION_WORDS: Array<[RegExp, (typeof SECTIONS)[number]]> = [
+  [/(question|questions|ask the client)/i, "questions"],
+  [/(requirement|requirements|scope)/i, "requirements"],
+  [/(export|share|brief|checklist|deliver)/i, "deliver"],
+  [/(request|message|original)/i, "request"],
+  [/(summary|overview|next steps?)/i, "summary"],
+];
+
+function detectSectionHeuristic(input: string): (typeof SECTIONS)[number] | null {
+  if (!/(open|go to|show( me)?|take me to|navigate)/i.test(input)) return null;
+  return SECTION_WORDS.find(([re]) => re.test(input))?.[1] ?? null;
+}
 
 function detectDecisionHeuristic(input: string): string | null {
   const match = input.match(
@@ -80,16 +124,28 @@ function buildFallbackReply(
   reply: string;
   detectedDecision: string | null;
   suggestedFollowUps: string[];
+  actions?: AssistantAction[];
 } {
   const lower = data.message.toLowerCase();
   const confirmed = data.requirements.filter((r) => r.status === "confirmed");
   const unclear = data.requirements.filter((r) => r.status !== "confirmed");
   const decision = detectDecisionHeuristic(data.message);
+  const section = detectSectionHeuristic(data.message);
+
+  if (section) {
+    return {
+      reply: `Opening ${section === "deliver" ? "Brief & export" : section}.`,
+      detectedDecision: null,
+      suggestedFollowUps: ["What should I do next?"],
+      actions: [{ type: "open_section", section }],
+    };
+  }
 
   if (decision) {
     return {
-      reply: `I recognized a confirmed decision: "${decision}". Please approve below before I record it into your Project Brief and Audit History.`,
+      reply: `That sounds like a decision: "${decision}". Approve it below and I'll add it to the brief.`,
       detectedDecision: decision,
+      actions: [{ type: "record_decision", text: decision }],
       suggestedFollowUps: [
         "Summarize my project",
         "Identify the next important decision",
@@ -160,6 +216,17 @@ function buildFallbackReply(
     };
   }
 
+  if (lower.includes("next") && data.nextActions.length > 0) {
+    return {
+      reply: `Here's what to do next:\n${data.nextActions
+        .slice(0, 3)
+        .map((a, i) => `${i + 1}. ${a}`)
+        .join("\n")}`,
+      detectedDecision: null,
+      suggestedFollowUps: ["Open questions", "What is still missing?"],
+    };
+  }
+
   if (lower.includes("next") && lower.includes("decision")) {
     const highQ =
       data.openQuestions.find((q) => q.priority === "high") ??
@@ -207,20 +274,33 @@ export async function POST(request: NextRequest) {
   }
 
   const aiRaw = await callGeminiJson(
-    `You are BriefReady Copilot, an expert requirements engineering assistant. Answer the user's question concisely using ONLY the provided project context (requirements, open questions, contradictions, risks, checklist, original client request). Never invent facts or claim unverified assumptions as confirmed. If the user states a concrete project decision (e.g., choosing a payment provider, tech stack, timeline, or scope rule), set "detectedDecision" to a concise summary of that decision; otherwise set "detectedDecision" to null. Return JSON with keys: reply (string), detectedDecision (string|null), suggestedFollowUps (array of up to 3 short follow-up prompts).`,
+    `You are the BriefReady assistant. You help a freelancer turn a client request into a scoped, agreed project. Your replies may be read aloud, so write in plain spoken sentences: short, no markdown headings, no tables; a short numbered list is fine when listing steps.
+Use ONLY the provided project context (client request, requirements, open questions with ids, key facts, risks, next actions, checklist). Never invent facts or present assumptions as confirmed.
+
+Turn what the user says into actions when it fits. Each action is only a proposal; the user approves it in the app.
+- If the user reports a client answer (e.g. "the client said launch is 1 March"), add {"type":"answer_question","questionId":<id of the matching open question>,"answer":<the answer in plain words>}. Check every open question: one message can answer several, so add one answer_question per question it answers (a budget figure answers the budget question, a payment provider answers the payment question).
+- Prefer answer_question over record_decision whenever an open question covers the point; use record_decision only for decisions no open question covers.
+- If the user states a project decision (payment provider, stack, scope rule, pricing), add {"type":"record_decision","text":<one-sentence decision>} and also set "detectedDecision" to that text.
+- If the user asks to add new scope, add {"type":"add_requirement","title":<short title>,"description":<one sentence>}.
+- If the user asks to see a part of the workspace, add {"type":"open_section","section":"summary"|"request"|"requirements"|"questions"|"deliver"}.
+Otherwise return an empty actions array. Never propose an action the user did not ask for or report.
+
+Return JSON with keys: reply (string, under 90 words), detectedDecision (string|null), suggestedFollowUps (up to 3 short prompts the user might say next), actions (array).`,
     JSON.stringify({
       projectName: parsed.data.projectName,
       projectDescription: parsed.data.projectDescription,
       requestText: parsed.data.requestText.slice(0, 4000),
       requirements: parsed.data.requirements.slice(0, 30),
       openQuestions: parsed.data.openQuestions.slice(0, 15),
+      keyFacts: parsed.data.keyFacts,
+      nextActions: parsed.data.nextActions,
       contradictions: parsed.data.contradictions,
       risks: parsed.data.risks,
       checklistSummary: parsed.data.checklistSummary,
       recentHistory: parsed.data.history.slice(-6),
       userMessage: parsed.data.message,
     }),
-    1200
+    1500
   );
 
   const aiParsed = AssistantResponseSchema.safeParse(aiRaw);

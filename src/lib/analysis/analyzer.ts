@@ -4,15 +4,10 @@ import { validateAndBuildAnalysisResult } from "./validator";
 import { runFallbackAnalysis } from "./fallback-analyzer";
 import { getSecOpsConfig } from "@/lib/security/config";
 import { getRateLimiterStore } from "@/lib/security/rate-limiter";
+import { extractJsonFromText } from "./gemini-client";
 
-const AI_TIMEOUT_MS = 25000;
-
-function extractJsonFromText(rawText: string): unknown {
-  const trimmed = rawText.trim();
-  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const jsonCandidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
-  return JSON.parse(jsonCandidate);
-}
+// The richer analysis returns several thousand tokens of JSON; give it time to finish.
+const AI_TIMEOUT_MS = 50000;
 
 async function callGemini(
   requestText: string,
@@ -147,7 +142,7 @@ export async function analyzeProjectRequest(
         requestText,
         geminiKey,
         model,
-        secOps.aiMaxOutputTokens
+        secOps.aiAnalysisMaxOutputTokens
       );
       return validateAndBuildAnalysisResult(rawJson, requestText, {
         analysisMode: "ai",
@@ -176,7 +171,7 @@ export async function analyzeProjectRequest(
         openaiKey,
         baseUrl,
         model,
-        secOps.aiMaxOutputTokens
+        secOps.aiAnalysisMaxOutputTokens
       );
       return validateAndBuildAnalysisResult(rawJson, requestText, {
         analysisMode: "ai",

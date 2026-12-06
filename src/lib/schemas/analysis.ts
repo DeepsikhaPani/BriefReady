@@ -28,6 +28,18 @@ const nullableString = (fallback = "") =>
     .nullish()
     .transform((v) => (typeof v === "string" ? v : fallback));
 
+/** An array where items that fail validation are dropped instead of failing the whole response. */
+const lenientArray = <T extends z.ZodTypeAny>(item: T) =>
+  z
+    .array(z.unknown())
+    .nullish()
+    .transform((v) =>
+      (Array.isArray(v) ? v : []).flatMap((entry) => {
+        const parsed = item.safeParse(entry);
+        return parsed.success ? [parsed.data as z.output<T>] : [];
+      })
+    );
+
 const nullableStringArray = () =>
   z
     .array(z.string())
@@ -72,6 +84,43 @@ export const RawAIClarificationQuestionSchema = z.object({
     .enum(["ambiguity", "missing", "unclear_requirement"])
     .nullish()
     .transform((v) => v ?? "missing"),
+  related_requirement_ids: nullableStringArray(),
+  answer_options: nullableStringArray(),
+});
+
+export const RawAIKeyFactSchema = z.object({
+  label: z.string().min(1),
+  value: z.string().nullish().transform((v) => v ?? null),
+  status: z
+    .enum(["stated", "unclear", "not_stated"])
+    .nullish()
+    .transform((v) => v ?? "not_stated"),
+  evidence: z.string().nullable().optional(),
+});
+
+export const RawAIImpliedNeedSchema = z.object({
+  title: z.string().min(1),
+  why: nullableString(""),
+  question: nullableString(""),
+});
+
+export const RawAIRiskSchema = z.object({
+  title: z.string().min(1),
+  detail: nullableString(""),
+  severity: PriorityLevelSchema.nullish().transform((v) => v ?? "medium"),
+  mitigation: nullableString(""),
+  evidence: z.string().nullable().optional(),
+});
+
+export const RawAINextActionSchema = z.object({
+  title: z.string().min(1),
+  detail: nullableString(""),
+  kind: z
+    .enum(["ask_client", "decide", "prepare", "plan"])
+    .nullish()
+    .transform((v) => v ?? "ask_client"),
+  priority: PriorityLevelSchema.nullish().transform((v) => v ?? "medium"),
+  question_ids: nullableStringArray(),
 });
 
 export const RawAIDeliverableSchema = z.object({
@@ -116,6 +165,10 @@ export const RawAIAnalysisResponseSchema = z.object({
   acceptance_criteria: z.string().nullable().optional(),
   open_decisions: nullableStringArray(),
   scope_clarification_notes: nullableStringArray(),
+  key_facts: lenientArray(RawAIKeyFactSchema),
+  implied_needs: lenientArray(RawAIImpliedNeedSchema),
+  risks: lenientArray(RawAIRiskSchema),
+  next_actions: lenientArray(RawAINextActionSchema),
 });
 
 export type RawAIAnalysisResponse = z.infer<typeof RawAIAnalysisResponseSchema>;
