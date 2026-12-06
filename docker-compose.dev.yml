@@ -9,3 +9,15 @@ services:
       - .:/app
       - /app/node_modules
       - /app/.next
+
+  # Optional: only needed for accounts. Set MONGODB_URI=mongodb://mongo:27017 for the app container,
+  # or mongodb://localhost:27017 when running `npm run dev` on the host.
+  mongo:
+    image: mongo:8
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:

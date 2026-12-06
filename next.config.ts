@@ -37,7 +37,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  serverExternalPackages: ["ioredis"],
+  serverExternalPackages: ["ioredis", "mongodb"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
