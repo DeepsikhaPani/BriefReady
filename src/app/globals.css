@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f8f9ff;
@@ -12,6 +13,16 @@
   --tertiary: #6a1edb;
   --border-subtle: #e2e8f0;
   --border-variant: #c3c6d7;
+}
+
+.dark {
+  --background: #020617;
+  --foreground: #f1f5f9;
+  --surface: #020617;
+  --surface-card: #0f172a;
+  --surface-low: #1e293b;
+  --border-subtle: #1e293b;
+  --border-variant: #334155;
 }
 
 @theme inline {
@@ -29,6 +40,10 @@ body {
 
 .font-display {
   font-family: var(--font-geist-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-serif-display {
+  font-family: var(--font-serif-display), Georgia, Cambria, "Times New Roman", serif;
 }
 
 .tabular-nums {
