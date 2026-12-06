@@ -26,7 +26,20 @@ function createAuth() {
       minPasswordLength: 10,
       maxPasswordLength: 128,
       autoSignIn: true,
+      async sendResetPassword({ user, url }) {
+        console.info(`[BriefReady] Password reset link for ${user.email}: ${url}`);
+      },
     },
+    ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ? {
+          socialProviders: {
+            google: {
+              clientId: process.env.GOOGLE_CLIENT_ID,
+              clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            },
+          },
+        }
+      : {}),
     session: {
       expiresIn: 30 * DAY,
       updateAge: DAY,
