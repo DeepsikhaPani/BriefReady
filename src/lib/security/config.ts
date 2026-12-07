@@ -1,3 +1,6 @@
+import { DEFAULT_MAX_REQUEST_BYTES } from "@/lib/schemas/analysis";
+import { getServerSecret } from "./secrets";
+
 function parsePositiveInt(val: string | undefined, fallback: number): number {
   if (!val) return fallback;
   const parsed = Number.parseInt(val, 10);
@@ -18,6 +21,8 @@ export interface SecOpsConfig {
   aiEnabled: boolean;
   redisUrl: string | undefined;
   hmacSecret: string;
+  /** How many trusted reverse proxies sit in front of the app (0 = trust no forwarding headers). */
+  trustedProxyHops: number;
 }
 
 export function getSecOpsConfig(): SecOpsConfig {
@@ -26,7 +31,7 @@ export function getSecOpsConfig(): SecOpsConfig {
     rateLimitPerMinute: parsePositiveInt(process.env.RATE_LIMIT_PER_MINUTE, 5),
     rateLimitPerHour: parsePositiveInt(process.env.RATE_LIMIT_PER_HOUR, 20),
     rateLimitPerDay: parsePositiveInt(process.env.RATE_LIMIT_PER_DAY, 50),
-    maxRequestBytes: parsePositiveInt(process.env.MAX_REQUEST_BYTES, 20480),
+    maxRequestBytes: Math.max(parsePositiveInt(process.env.MAX_REQUEST_BYTES, DEFAULT_MAX_REQUEST_BYTES), DEFAULT_MAX_REQUEST_BYTES),
     maxConcurrentAnalyses: parsePositiveInt(
       process.env.MAX_CONCURRENT_ANALYSES,
       2
@@ -45,8 +50,18 @@ export function getSecOpsConfig(): SecOpsConfig {
     ),
     aiEnabled: process.env.AI_ENABLED?.toLowerCase() !== "false",
     redisUrl: process.env.REDIS_URL?.trim() || undefined,
-    hmacSecret:
-      process.env.RATE_LIMIT_HMAC_SECRET?.trim() ||
-      "briefready-dev-ephemeral-hmac-secret",
+    get hmacSecret() {
+      return getServerSecret("RATE_LIMIT_HMAC_SECRET");
+    },
+    trustedProxyHops: parseTrustedProxyHops(process.env.TRUSTED_PROXY_HOPS ?? process.env.TRUSTED_PROXY),
   };
+}
+
+/** TRUSTED_PROXY_HOPS=1 (or TRUSTED_PROXY=true, meaning one hop). Anything else means none. */
+export function parseTrustedProxyHops(value: string | undefined): number {
+  const v = value?.trim().toLowerCase();
+  if (!v || v === "false" || v === "0" || v === "no") return 0;
+  if (v === "true" || v === "yes") return 1;
+  const n = Number.parseInt(v, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 10) : 0;
 }

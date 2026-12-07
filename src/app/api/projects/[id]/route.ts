@@ -38,8 +38,11 @@ export async function PUT(request: NextRequest, context: Context) {
     const id = await projectId(context);
     if (!id) return NextResponse.json({ error: "Invalid project id." }, { status: 400 });
   
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_PROJECT_BYTES) {
+      return NextResponse.json({ error: "This request is too large." }, { status: 413 });
+    }
     const raw = await request.text();
-    if (raw.length > MAX_PROJECT_BYTES) {
+    if (Buffer.byteLength(raw, "utf8") > MAX_PROJECT_BYTES) {
       return NextResponse.json({ error: "This project is too large to sync." }, { status: 413 });
     }
     let body: unknown;

@@ -13,8 +13,11 @@ export async function POST(request: NextRequest) {
     const guard = await requireUser(request, { write: true });
     if (guard.error) return guard.error;
   
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_IMPORT_BYTES) {
+      return NextResponse.json({ error: "This request is too large." }, { status: 413 });
+    }
     const raw = await request.text();
-    if (raw.length > MAX_IMPORT_BYTES) {
+    if (Buffer.byteLength(raw, "utf8") > MAX_IMPORT_BYTES) {
       return NextResponse.json({ error: "Too much to import at once." }, { status: 413 });
     }
     let body: unknown;

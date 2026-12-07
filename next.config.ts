@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
 
+// Next.js inlines its hydration data as <script> tags, so script-src keeps 'unsafe-inline'
+// until per-request nonces are adopted (that would force every page to render dynamically).
+// Everything else is locked down to this origin plus the Gemini endpoints the voice mode uses.
 const cspDirectives = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -14,7 +17,16 @@ const cspDirectives = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
 ].join("; ");
+
+/** Review links are private: keep them out of search engines, caches and referrers. */
+const privateHeaders = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+  { key: "Cache-Control", value: "no-store" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+];
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: cspDirectives },
@@ -37,6 +49,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  poweredByHeader: false,
   serverExternalPackages: ["ioredis", "mongodb"],
   cacheComponents: true,
   partialPrefetching: true,
@@ -54,6 +67,9 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      { source: "/review/:path*", headers: privateHeaders },
+      { source: "/api/share/:path*", headers: privateHeaders },
+      { source: "/api/account/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
     ];
   },
 };

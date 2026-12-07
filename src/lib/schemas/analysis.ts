@@ -3,6 +3,12 @@ import { REQUIREMENT_CATEGORIES } from "@/types/analysis";
 
 export const MIN_REQUEST_LENGTH = 10;
 export const MAX_REQUEST_LENGTH = 15000;
+/**
+ * Body size that always fits MAX_REQUEST_LENGTH characters in any script and any JSON encoding:
+ * raw UTF-8 needs at most 3 bytes per UTF-16 unit, and a client that escapes non-ASCII as
+ * \uXXXX needs 6. Plus room for the JSON envelope.
+ */
+export const DEFAULT_MAX_REQUEST_BYTES = MAX_REQUEST_LENGTH * 6 + 4096;
 
 export const AnalyzeRequestSchema = z.object({
   requestText: z

@@ -1,9 +1,8 @@
 import crypto from "crypto";
+import { getServerSecret } from "./secrets";
 
 function getEncryptionKey(): Buffer {
-  const raw =
-    process.env.TOKEN_ENCRYPTION_SECRET?.trim() ||
-    "briefready-dev-token-encryption-key";
+  const raw = getServerSecret("TOKEN_ENCRYPTION_SECRET");
   return crypto.createHash("sha256").update(raw).digest();
 }
 
