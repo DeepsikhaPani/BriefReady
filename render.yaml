@@ -14,7 +14,8 @@ services:
     plan: starter # the free plan sleeps when idle; analyses and in-memory limits need an always-on instance
     region: singapore # nearest Render region to the Atlas cluster in Mumbai (Render has no India region)
     branch: main
-    autoDeployTrigger: commit
+    # Deploy only after the GitHub Actions CI workflow passes.
+    autoDeployTrigger: checksPass
     healthCheckPath: /api/health
     envVars:
       # The public site is the Vercel frontend: all three are its URL (e.g. https://briefready.app).
