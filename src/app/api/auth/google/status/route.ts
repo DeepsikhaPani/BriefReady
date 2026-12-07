@@ -1,20 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decryptSecret } from "@/lib/security/crypto";
+import { isGmailSendEnabled, isGoogleOAuthConfigured } from "@/lib/email/gmail-config";
 
 export async function GET(request: NextRequest) {
-  const configured = Boolean(
-    process.env.GOOGLE_CLIENT_ID?.trim() &&
-      process.env.GOOGLE_CLIENT_SECRET?.trim()
-  );
+  const enabled = isGmailSendEnabled();
+  const configured = enabled && isGoogleOAuthConfigured();
   const rawCookie = request.cookies.get("br_gmail_session")?.value;
-  if (!rawCookie) {
-    return NextResponse.json({ connected: false, configured });
-  }
-
-  const decrypted = decryptSecret(rawCookie);
-  if (!decrypted) {
-    return NextResponse.json({ connected: false, configured });
-  }
-
-  return NextResponse.json({ connected: true, configured });
+  const connected = Boolean(configured && rawCookie && decryptSecret(rawCookie));
+  return NextResponse.json({ enabled, configured, connected });
 }

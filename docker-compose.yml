@@ -34,6 +34,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+        CONTACT_EMAIL: ${CONTACT_EMAIL:-}
     restart: unless-stopped
     ports:
       - "${PORT:-3000}:3000"
@@ -75,7 +78,8 @@ services:
       RATE_LIMIT_HMAC_SECRET: ${RATE_LIMIT_HMAC_SECRET:?Set RATE_LIMIT_HMAC_SECRET (openssl rand -hex 32)}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3000/api/auth/google/callback}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      GMAIL_SEND_ENABLED: ${GMAIL_SEND_ENABLED:-false}
       # Required only when GOOGLE_CLIENT_ID is set: openssl rand -hex 32
       TOKEN_ENCRYPTION_SECRET: ${TOKEN_ENCRYPTION_SECRET:-}
     depends_on:

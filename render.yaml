@@ -1,0 +1,95 @@
+# Render Blueprint for BriefReady's backend. See docs/plans/deployment-render.md.
+# Split deployment: Vercel serves the pages and forwards /api/* here; this service answers
+# only those forwarded calls (plus /api/health) and redirects page requests to Vercel.
+# Render → New → Blueprint → pick this repo. Values marked `sync: false` are asked for
+# once, in the dashboard, when the Blueprint is first created; they never live in git.
+# Keep the web service and Key Value in the same region as your MongoDB Atlas cluster.
+
+services:
+  - type: web
+    name: briefready
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter # the free plan sleeps when idle; analyses and in-memory limits need an always-on instance
+    region: singapore # nearest Render region to the Atlas cluster in Mumbai (Render has no India region)
+    branch: main
+    autoDeployTrigger: commit
+    healthCheckPath: /api/health
+    envVars:
+      # The public site is the Vercel frontend: all three are its URL (e.g. https://briefready.app).
+      # Sign-in, Google redirects and emailed links point there; this service is never visited directly.
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: BETTER_AUTH_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      # Copy this generated value into the Vercel project's PROXY_SHARED_SECRET.
+      - key: PROXY_SHARED_SECRET
+        generateValue: true
+      # Shown on /privacy and /terms; read at build time.
+      - key: CONTACT_EMAIL
+        sync: false
+
+      # Accounts and storage
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: briefready
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: briefready-limits
+          property: connectionString
+
+      # Security
+      - key: RATE_LIMIT_HMAC_SECRET
+        generateValue: true
+      - key: TOKEN_ENCRYPTION_SECRET
+        generateValue: true
+      - key: HEALTH_TOKEN
+        generateValue: true
+      # Client IPs come from the frontend with the shared secret; this covers direct calls (health check).
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+
+      # AI
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_LIVE_MODEL
+        value: gemini-3.8-live
+      - key: AI_ENABLED
+        value: "true"
+      - key: AI_DAILY_REQUEST_LIMIT
+        value: "200"
+
+      # Google sign-in. Gmail sending stays off until Google verifies the gmail.send scope.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_SEND_ENABLED
+        value: "false"
+
+      # Transactional email (password reset, verification)
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: REQUIRE_EMAIL_VERIFICATION
+        value: "true"
+
+      - key: SHARE_LINK_TTL_DAYS
+        value: "14"
+
+  - type: keyvalue
+    name: briefready-limits
+    plan: free # rate-limit counters only; upgrade if you need persistence across restarts
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # reachable only from services in this Render account

@@ -166,6 +166,37 @@ docker compose down -v
 
 `GET /api/health` returns `ok`/`degraded` (HTTP 200/503). In production, the details (AI kill-switch state, Redis/MongoDB reachability, daily counters) are only included when the request sends `X-Health-Token: $HEALTH_TOKEN`; in development they are always shown.
 
+### Build-time values
+
+Canonical URLs, `robots.txt`, the sitemap and the `/privacy` and `/terms` pages are rendered during the build, so `NEXT_PUBLIC_APP_URL` and `CONTACT_EMAIL` must be set **before** building. With plain Docker pass them as build args:
+
+```bash
+docker build --build-arg NEXT_PUBLIC_APP_URL=https://yourdomain.com --build-arg CONTACT_EMAIL=you@yourdomain.com -t briefready .
+```
+
+---
+
+## Deploy: Vercel frontend, Render backend
+
+The same build runs on both hosts and picks its role from env vars:
+
+| Host | Key env vars | Role |
+|---|---|---|
+| Vercel | `BACKEND_URL`, `PROXY_SHARED_SECRET`, `NEXT_PUBLIC_APP_URL`, `CONTACT_EMAIL` | Serves the pages; `src/proxy.ts` forwards every `/api/*` request to Render with the shared secret and the client IP |
+| Render | `FRONTEND_URL`, `PROXY_SHARED_SECRET`, plus the database, AI, Google and Resend values | Answers `/api/*` only with the secret (except `/api/health`); page requests redirect to the frontend |
+
+With neither `BACKEND_URL` nor `FRONTEND_URL` set, one server does everything, as in local development.
+
+`render.yaml` is a Render Blueprint: one Docker web service (Starter plan, Singapore, health check `/api/health`) plus a Key Value instance for the shared rate limiter. `vercel.json` sets the Vercel region to `sin1` and turns off rewrite caching for `/api/*`.
+
+1. Create a MongoDB Atlas cluster and allow Render's outbound IPs.
+2. Render → **New → Blueprint** → this repository. Fill in the `sync: false` values; `NEXT_PUBLIC_APP_URL`, `BETTER_AUTH_URL` and `FRONTEND_URL` are all the **Vercel** URL. Render generates the secrets.
+3. Vercel → import the same repository. Set `BACKEND_URL` to the Render service URL and copy `PROXY_SHARED_SECRET` from Render.
+4. Create a production Google OAuth client with origin `https://<vercel-domain>` and redirect URI `https://<vercel-domain>/api/account/auth/callback/google`, and publish its consent screen (it needs the `/privacy` and `/terms` URLs).
+5. Check the live site with the list in [docs/plans/deployment-render.md](docs/plans/deployment-render.md).
+
+Sending through Gmail stays off in production (`GMAIL_SEND_ENABLED=false`) until Google verifies the restricted `gmail.send` scope; users copy the email instead.
+
 ---
 
 ## SecOps, Rate Limiting & Incident Response
@@ -182,7 +213,7 @@ docker compose down -v
 ## Voice Assistant (`gemini-3.8-live`) & Gmail Integration
 
 - **Voice Assistant:** Supports personalised assistant name, voice, language, communication style, and technical depth. Creates ephemeral tokens server-side via `POST /api/voice/session` (never exposing `GEMINI_API_KEY`) and falls back gracefully to browser Speech Recognition + `POST /api/voice/turn`. Voice updates sync directly into the shared Project Brief, Requirements, Questions, and Checklist.
-- **Client Email & Gmail OAuth:** Includes 7 grounded email templates, recipient/CC/BCC validation, local draft saving, Google OAuth 2.0 (`gmail.send` narrowest scope, AES-256-GCM encrypted HTTP-only cookies), and a **Mandatory Send Confirmation Modal** with duplicate-send idempotency protection.
+- **Client Email & Gmail OAuth:** Includes 7 grounded email templates, recipient/CC/BCC validation, local draft saving, Google OAuth 2.0 (`gmail.send` narrowest scope, AES-256-GCM encrypted HTTP-only cookies), and a **Mandatory Send Confirmation Modal** with duplicate-send idempotency protection. Sending is on by default in development and off in production unless `GMAIL_SEND_ENABLED=true`, because the public can only use the `gmail.send` scope after Google's verification.
 
 ---
 

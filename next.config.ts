@@ -67,6 +67,9 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      // API answers are per user and per request. Never let a CDN in front (e.g. Vercel's
+      // external-rewrite cache in a split deployment) store them.
+      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/review/:path*", headers: privateHeaders },
       { source: "/api/share/:path*", headers: privateHeaders },
       { source: "/api/account/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },

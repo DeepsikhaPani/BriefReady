@@ -38,7 +38,7 @@ const FAQ = [
   },
   {
     q: "Can I send the questions straight to my client?",
-    a: "Yes. The questions are written to be client-ready and ranked high, medium or low. You can copy them or send them from a Gmail account you connect.",
+    a: "Yes. The questions are written to be client-ready and ranked high, medium or low. You can copy them straight into your own email.",
   },
   {
     q: "What happens when the client answers?",

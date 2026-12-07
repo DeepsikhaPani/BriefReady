@@ -4,6 +4,7 @@ import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
 import { validateEmailList } from "@/lib/email/generator";
 import { buildMimeMessage, stripHeaderBreaks } from "@/lib/email/headers";
 import { guardJsonRequest } from "@/lib/security/guard";
+import { isGmailSendEnabled } from "@/lib/email/gmail-config";
 
 const SendEmailSchema = z.object({
   recipient: z.string().trim().min(3).max(2000),
@@ -36,6 +37,9 @@ function rememberSend(key: string, value: { gmailMessageId: string; sentAt: stri
 }
 
 export async function POST(request: NextRequest) {
+  if (!isGmailSendEnabled()) {
+    return NextResponse.json({ error: "Sending through Gmail is not available." }, { status: 503 });
+  }
   const guard = await guardJsonRequest(request, { scope: "email", maxBytes: 64 * 1024 });
   if (!guard.ok) return guard.response;
   try {

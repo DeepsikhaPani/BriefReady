@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { encryptSecret } from "@/lib/security/crypto";
+import { gmailRedirectUri, isGmailSendEnabled } from "@/lib/email/gmail-config";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -10,15 +11,17 @@ export async function GET(request: NextRequest) {
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
 
+  if (!isGmailSendEnabled()) {
+    return NextResponse.redirect(`${baseUrl}/workspace?gmail=not_configured`);
+  }
+
   if (!code || !state || !savedState || state !== savedState) {
     return NextResponse.redirect(`${baseUrl}/workspace?gmail=error_state`);
   }
 
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI?.trim() ||
-    `${baseUrl}/api/auth/google/callback`;
+  const redirectUri = gmailRedirectUri();
 
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(`${baseUrl}/workspace?gmail=not_configured`);

@@ -62,9 +62,10 @@ export function EmailComposerTab({
   );
 
   const [gmailStatus, setGmailStatus] = useState<{
+    enabled: boolean;
     connected: boolean;
     configured: boolean;
-  }>({ connected: false, configured: false });
+  }>({ enabled: false, connected: false, configured: false });
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [sendHistory, setSendHistory] = useState<SentEmailRecord[]>([]);
@@ -75,6 +76,7 @@ export function EmailComposerTab({
       .then((r) => r.json())
       .then((d) =>
         setGmailStatus({
+          enabled: Boolean(d.enabled),
           connected: Boolean(d.connected),
           configured: Boolean(d.configured),
         })
@@ -239,41 +241,45 @@ export function EmailComposerTab({
               Email the client
             </h3>
             <p className="text-[13px] text-graphite">
-              Drafts are grounded in confirmed project context. Explicit confirmation is required before sending.
+              {gmailStatus.enabled
+                ? "Drafts are grounded in confirmed project context. Explicit confirmation is required before sending."
+                : "Drafts are grounded in confirmed project context. Copy the email to send it from your own mail app."}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {gmailStatus.connected ? (
-            <>
-              <span className="inline-flex items-center gap-1 rounded-full border border-confirmed/35 bg-confirmed-wash px-2.5 py-1 text-[13px] font-medium text-confirmed">
-                <CheckCircle2 className="h-3.5 w-3.5 text-confirmed" aria-hidden="true" />
-                Gmail connected
-              </span>
-              <button
-                type="button"
-                onClick={handleDisconnectGmail}
-                className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-[13px] font-medium text-graphite hover:bg-sunk"
+        {gmailStatus.enabled && (
+          <div className="flex items-center gap-2">
+            {gmailStatus.connected ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full border border-confirmed/35 bg-confirmed-wash px-2.5 py-1 text-[13px] font-medium text-confirmed">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-confirmed" aria-hidden="true" />
+                  Gmail connected
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDisconnectGmail}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-[13px] font-medium text-graphite hover:bg-sunk"
+                >
+                  <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
+                  Disconnect
+                </button>
+              </>
+            ) : gmailStatus.configured ? (
+              <a
+                href="/api/auth/google"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-action bg-action-soft px-3 py-1.5 text-[13px] font-semibold text-action hover:bg-action-soft"
               >
-                <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
-                Disconnect
-              </button>
-            </>
-          ) : gmailStatus.configured ? (
-            <a
-              href="/api/auth/google"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-action bg-action-soft px-3 py-1.5 text-[13px] font-semibold text-action hover:bg-action-soft"
-            >
-              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Connect Gmail
-            </a>
-          ) : (
-            <span className="rounded-lg border border-rule bg-sunk px-2.5 py-1 text-[13px] text-graphite">
-              Gmail OAuth not configured (Copy/Draft mode active)
-            </span>
-          )}
-        </div>
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Connect Gmail
+              </a>
+            ) : (
+              <span className="rounded-lg border border-rule bg-sunk px-2.5 py-1 text-[13px] text-graphite">
+                Gmail OAuth not configured (Copy/Draft mode active)
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Template & Tone Controls */}
@@ -439,14 +445,16 @@ export function EmailComposerTab({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleOpenSendConfirm}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-[13px] font-semibold text-action-ink hover:bg-action-hover"
-          >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            Review &amp; Send via Gmail
-          </button>
+          {gmailStatus.enabled && (
+            <button
+              type="button"
+              onClick={handleOpenSendConfirm}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-[13px] font-semibold text-action-ink hover:bg-action-hover"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              Review &amp; Send via Gmail
+            </button>
+          )}
         </div>
       </div>
 

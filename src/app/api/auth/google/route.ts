@@ -1,11 +1,13 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { gmailRedirectUri, isGmailSendEnabled } from "@/lib/email/gmail-config";
 
 export async function GET() {
+  if (!isGmailSendEnabled()) {
+    return NextResponse.json({ error: "Sending through Gmail is not available." }, { status: 503 });
+  }
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI?.trim() ||
-    "http://localhost:3000/api/auth/google/callback";
+  const redirectUri = gmailRedirectUri();
 
   if (!clientId) {
     return NextResponse.json(

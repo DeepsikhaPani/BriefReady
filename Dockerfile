@@ -14,6 +14,13 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# Canonical URLs, robots.txt, the sitemap and the legal pages are rendered at build time,
+# so the public URL and contact address must be known here. Render passes service env
+# vars to Docker builds as build args; with plain Docker use --build-arg.
+ARG NEXT_PUBLIC_APP_URL=http://localhost:3000
+ARG CONTACT_EMAIL=
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
+ENV CONTACT_EMAIL=$CONTACT_EMAIL
 RUN npm run build
 
 # 3. Minimal non-root production runtime

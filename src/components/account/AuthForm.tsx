@@ -266,6 +266,19 @@ export function AuthForm({ mode }: { mode: Mode }) {
           {mode === "signin" ? "Create one" : "Sign in"}
         </Link>
       </p>
+      {mode === "signup" && (
+        <p className="mt-3 text-[13px] leading-relaxed text-graphite">
+          By creating an account you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-2 hover:text-ink">
+            terms of use
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
+            privacy policy
+          </Link>
+          .
+        </p>
+      )}
     </div>
   );
 }

@@ -55,6 +55,10 @@ export function AccountSettings() {
   const [clearBrowser, setClearBrowser] = useState(false);
   const [deleteNote, setDeleteNote] = useState<Note>(null);
   const [deleting, setDeleting] = useState(false);
+  // Someone who only ever used Google has no password; null while it's being checked.
+  const [hasPassword, setHasPassword] = useState<boolean | null>(null);
+  const [needsReauth, setNeedsReauth] = useState(false);
+  const [reauthing, setReauthing] = useState(false);
 
   const [signingOut, setSigningOut] = useState(false);
 
@@ -68,6 +72,24 @@ export function AccountSettings() {
         if (!cancelled && body) setProjectCount(body.projects.length);
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn]);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    let cancelled = false;
+    authClient
+      .listAccounts()
+      .then(({ data }) => {
+        if (cancelled) return;
+        // If the list can't be read, fall back to asking for a password, as before.
+        setHasPassword(data ? data.some((a) => a.providerId === "credential") : true);
+      })
+      .catch(() => {
+        if (!cancelled) setHasPassword(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -156,9 +178,15 @@ export function AccountSettings() {
       return;
     }
     setDeleting(true);
-    const { error } = await authClient.deleteUser({ password: deletePassword });
+    setNeedsReauth(false);
+    // Without a password, Better Auth accepts the request only from a sign-in made in the last 24 hours.
+    const { error } = await authClient.deleteUser(hasPassword ? { password: deletePassword } : {});
     if (error) {
       setDeleting(false);
+      if (error.code === "SESSION_EXPIRED") {
+        setNeedsReauth(true);
+        return;
+      }
       setDeleteNote({
         type: "error",
         text: error.code === "INVALID_PASSWORD" ? "Your password is incorrect." : authErrorMessage(error),
@@ -169,6 +197,15 @@ export function AccountSettings() {
     if (clearBrowser) clearProjectsFromStorage();
     await refreshAccount();
     router.replace("/");
+  };
+
+  const reauthWithGoogle = async () => {
+    setReauthing(true);
+    const result = await authClient.signIn.social({ provider: "google", callbackURL: "/account#delete" });
+    if (result?.error) {
+      setReauthing(false);
+      setDeleteNote({ type: "error", text: authErrorMessage(result.error) });
+    }
   };
 
   return (
@@ -199,36 +236,43 @@ export function AccountSettings() {
           </form>
         </Section>
 
-        <Section id="password" title="Change password">
-          <form onSubmit={changePassword} className="space-y-3">
-            <TextInput
-              id="current-password"
-              label="Current password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-            />
-            <TextInput
-              id="new-password"
-              label="New password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={10}
-              maxLength={128}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              hint="At least 10 characters. Changing it signs out your other devices."
-            />
-            <div className="flex items-center gap-3">
-              <Button type="submit" variant="secondary" loading={savingPassword}>
-                Change password
-              </Button>
-              <Feedback note={passwordNote} />
-            </div>
-          </form>
+        <Section id="password" title={hasPassword === false ? "Password" : "Change password"}>
+          {hasPassword === false ? (
+            <p className="text-[15px] leading-relaxed text-graphite">
+              You sign in with Google, so there&apos;s no BriefReady password to change. Your Google account&apos;s
+              security settings apply.
+            </p>
+          ) : (
+            <form onSubmit={changePassword} className="space-y-3">
+              <TextInput
+                id="current-password"
+                label="Current password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+              <TextInput
+                id="new-password"
+                label="New password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={10}
+                maxLength={128}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                hint="At least 10 characters. Changing it signs out your other devices."
+              />
+              <div className="flex items-center gap-3">
+                <Button type="submit" variant="secondary" loading={savingPassword}>
+                  Change password
+                </Button>
+                <Feedback note={passwordNote} />
+              </div>
+            </form>
+          )}
         </Section>
 
         <Section id="data" title="Your data">
@@ -268,15 +312,17 @@ export function AccountSettings() {
               value={confirmEmail}
               onChange={(e) => setConfirmEmail(e.target.value)}
             />
-            <TextInput
-              id="delete-password"
-              label="Password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={deletePassword}
-              onChange={(e) => setDeletePassword(e.target.value)}
-            />
+            {hasPassword && (
+              <TextInput
+                id="delete-password"
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+              />
+            )}
             <label className="flex items-start gap-2 text-[14px] text-ink">
               <input
                 type="checkbox"
@@ -291,12 +337,27 @@ export function AccountSettings() {
                 type="submit"
                 variant="danger"
                 loading={deleting}
-                disabled={confirmEmail.trim().toLowerCase() !== user.email.toLowerCase() || !deletePassword}
+                disabled={
+                  hasPassword === null ||
+                  confirmEmail.trim().toLowerCase() !== user.email.toLowerCase() ||
+                  (hasPassword && !deletePassword)
+                }
               >
                 Delete my account
               </Button>
               <Feedback note={deleteNote} />
             </div>
+            {needsReauth && (
+              <div role="alert" className="space-y-3 rounded-[var(--radius-control)] border border-rule bg-sunk p-4">
+                <p className="text-[14px] leading-relaxed text-ink">
+                  To confirm it&apos;s you, sign in with Google again. You&apos;ll come back here, and can then delete
+                  the account.
+                </p>
+                <Button type="button" variant="secondary" loading={reauthing} onClick={reauthWithGoogle}>
+                  Sign in with Google again
+                </Button>
+              </div>
+            )}
           </form>
         </Section>
       </div>

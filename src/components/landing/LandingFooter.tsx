@@ -21,7 +21,15 @@ export function LandingFooter() {
           </Link>
         </nav>
       </div>
-      <div className="mx-auto w-full max-w-6xl px-5 pb-10 text-[13px] text-graphite sm:px-8">© 2026 BriefReady</div>
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap gap-x-6 gap-y-2 px-5 pb-10 text-[13px] text-graphite sm:px-8">
+        <span>© 2026 BriefReady</span>
+        <Link href="/privacy" className="hover:text-ink">
+          Privacy policy
+        </Link>
+        <Link href="/terms" className="hover:text-ink">
+          Terms of use
+        </Link>
+      </div>
     </footer>
   );
 }

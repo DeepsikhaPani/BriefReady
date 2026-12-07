@@ -41,6 +41,12 @@ export function missingProductionSecrets(env: NodeJS.ProcessEnv = process.env): 
     const v = env[name]?.trim();
     if (!v || isPlaceholderSecret(v) || v.length < min) missing.push(name);
   };
+  // A frontend-only server (split deployment) forwards /api and holds no other secrets.
+  if (env.BACKEND_URL?.trim()) {
+    check("PROXY_SHARED_SECRET", 32);
+    return missing;
+  }
+  if (env.FRONTEND_URL?.trim()) check("PROXY_SHARED_SECRET", 32);
   check("RATE_LIMIT_HMAC_SECRET");
   if (env.GOOGLE_CLIENT_ID?.trim()) check("TOKEN_ENCRYPTION_SECRET");
   if (env.MONGODB_URI?.trim()) check("BETTER_AUTH_SECRET", 32);

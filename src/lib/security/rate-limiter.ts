@@ -2,6 +2,7 @@ import crypto from "crypto";
 import Redis from "ioredis";
 import { NextRequest } from "next/server";
 import { getSecOpsConfig } from "./config";
+import { forwardedClientIp } from "./split-deploy";
 
 export interface RateLimitCheckResult {
   allowed: boolean;
@@ -77,6 +78,9 @@ export function getScopeLimits(scope: RateLimitScope): ScopeLimits {
  * spoofed; the shared daily AI budget still caps total cost.
  */
 export function getClientIp(request: Pick<NextRequest, "headers">): string {
+  // Behind a split-deployment frontend, the IP it verified arrives with the shared secret.
+  const forwarded = forwardedClientIp(request.headers);
+  if (forwarded) return forwarded;
   const { trustedProxyHops } = getSecOpsConfig();
   if (trustedProxyHops <= 0) return "direct";
   const chain = (request.headers.get("x-forwarded-for") ?? "")

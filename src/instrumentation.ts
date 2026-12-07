@@ -11,7 +11,8 @@ export async function register() {
     console.error(message);
     throw new Error(message);
   }
-  if ((process.env.TRUSTED_PROXY_HOPS ?? process.env.TRUSTED_PROXY ?? "").trim() === "") {
+  // A split-deployment frontend only forwards /api, so it has no rate limiter to configure.
+  if (!process.env.BACKEND_URL?.trim() && (process.env.TRUSTED_PROXY_HOPS ?? process.env.TRUSTED_PROXY ?? "").trim() === "") {
     console.warn(
       "[BriefReady] TRUSTED_PROXY_HOPS is not set: forwarding headers are ignored and all visitors share one rate-limit bucket. Set it to the number of reverse proxies in front of the app."
     );
