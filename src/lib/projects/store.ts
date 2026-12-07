@@ -128,7 +128,9 @@ export function hydrateProjectFromAnalysis(
       ? result.projectTitle
       : project.name;
   const nextDescription =
-    project.description === "New client discovery & requirements workspace" &&
+    // Replace the default text, or a summary written by an earlier analysis; keep anything the user typed.
+    (project.description === "New client discovery & requirements workspace" ||
+      (project.analysis !== null && project.description === project.analysis.projectSummary)) &&
     result.projectSummary
       ? result.projectSummary
       : project.description;

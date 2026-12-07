@@ -38,11 +38,35 @@ export function titleFromText(text: string, max = 60): string {
 
 type ProjectKind = "mobile app" | "web app" | "online store" | "website";
 
-function detectProjectKind(lower: string): ProjectKind {
+export function detectProjectKind(lower: string): ProjectKind {
   if (/\b(?:mobile\s+app|ios|android|app\s+store|play\s+store)\b/.test(lower)) return "mobile app";
   if (/\b(?:e-?commerce|online\s+store|shop(?:ify)?|webshop)\b/.test(lower)) return "online store";
-  if (/\b(?:dashboard|portal|platform|web\s+app(?:lication)?|saas|internal\s+tool|crm|erp)\b/.test(lower)) return "web app";
+  if (/\b(?:web\s+app(?:lication)?|saas|internal\s+tool|crm|erp)\b/.test(lower)) return "web app";
+  // A website that has a portal or dashboard in it is still a website project.
+  if (/\b(?:website|web\s+site|site|landing\s+page|homepage|wordpress)\b/.test(lower)) return "website";
+  if (/\b(?:dashboard|portal|platform)\b/.test(lower)) return "web app";
   return "website";
+}
+
+/**
+ * A clean project name from the message, such as "Northwind Logistics website redesign",
+ * instead of the first sentence cut off mid-way. Returns null when the message names neither.
+ */
+export function deriveProjectTitle(text: string, kind: ProjectKind): string | null {
+  const company = text.match(
+    /\b(?:we(?:'|’)re|we\s+are|this\s+is|i(?:'|’)m\s+from|i\s+am\s+from|on\s+behalf\s+of)\s+((?:[A-Z][\w&'’-]*)(?:\s+(?:[A-Z][\w&'’-]*|&|of|and)){0,4})/
+  )?.[1];
+  const cleanCompany = company?.replace(/\s+(?:and|of|&)$/i, "").trim();
+  const lower = text.toLowerCase();
+  const noun = kind === "online store" ? "online store" : kind;
+  const action = /\b(?:redesign|re-design|revamp|refresh|overhaul|rebuild|outdated)\b/.test(lower)
+    ? `${noun} redesign`
+    : /\b(?:new|build|create|launch)\b/.test(lower)
+      ? `new ${noun}`
+      : noun;
+  if (cleanCompany) return `${cleanCompany} ${action}`;
+  if (action !== noun) return capitalize(action);
+  return null;
 }
 
 export function runFallbackAnalysis(
@@ -136,7 +160,7 @@ export function runFallbackAnalysis(
       sentences.find((sentence) => sentence.replace(GREETING_RE, "").trim().split(/\s+/).length >= 3) ??
       sentences[0] ??
       requestText.slice(0, 80);
-    projectTitle = titleFromText(firstSentence);
+    projectTitle = deriveProjectTitle(requestText, detectProjectKind(lower)) ?? titleFromText(firstSentence);
   }
 
   // 2. Detect explicit pages / screens

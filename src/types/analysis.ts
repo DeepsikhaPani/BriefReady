@@ -39,6 +39,9 @@ export interface RequirementItem {
   status: RequirementStatus;
   evidence: string | null;
   evidenceVerified: boolean;
+  /** Where `evidence` sits in the original request, so repeated phrases highlight the right place. */
+  evidenceStart?: number;
+  evidenceEnd?: number;
   reason: string;
   priority: PriorityLevel;
   source?: RequirementSource;

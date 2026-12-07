@@ -1,3 +1,4 @@
+import { withEvidenceOffsets } from "./evidence-spans";
 import {
   AmbiguityItem,
   AnalysisMode,
@@ -272,6 +273,7 @@ export function validateAndBuildAnalysisResult(
       };
     }
   );
+  const locatedRequirements = withEvidenceOffsets(originalRequest, extractedRequirements);
 
   // 2. Validate ambiguities & verify phrase substrings
   const extractedAmbiguities: AmbiguityItem[] = parsed.ambiguities.map((amb, index) => {
@@ -294,7 +296,7 @@ export function validateAndBuildAnalysisResult(
 
   // 2b. A requirement that rests on a vague word ("modern", "quickly") is not confirmed.
   const { requirements, ambiguities } = applyVagueGuard(
-    extractedRequirements,
+    locatedRequirements,
     extractedAmbiguities,
     originalRequest
   );
