@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, Newsreader } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const instrumentSans = Instrument_Sans({
@@ -16,6 +17,7 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: {
     default: "BriefReady: turn messy client messages into build-ready briefs",
     template: "%s · BriefReady",
