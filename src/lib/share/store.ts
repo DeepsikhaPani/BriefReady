@@ -33,7 +33,6 @@ export interface SharedReviewPayload {
   clientUpdatedAt?: string;
 }
 
-const memoryShareStore = new Map<string, SharedReviewPayload>();
 let redisClient: Redis | null = null;
 
 function getRedis(): Redis | null {
@@ -48,11 +47,24 @@ function getRedis(): Redis | null {
   return redisClient;
 }
 
-const SHARE_TTL_SECONDS = 60 * 60 * 24 * 14; // 14 days
+/** How long a review link lives. Only the sharer extends it (by re-sharing); client activity doesn't. */
+export function getShareTtlSeconds(): number {
+  const days = Number.parseInt(process.env.SHARE_LINK_TTL_DAYS ?? "", 10);
+  return (Number.isFinite(days) && days > 0 ? Math.min(days, 90) : 14) * 24 * 60 * 60;
+}
+
+export interface ShareRecord {
+  payload: SharedReviewPayload;
+  ownerId?: string;
+  /** SHA-256 of the owner key handed to the sharer. Required to update or revoke the link. */
+  ownerKeyHash?: string;
+  expiresAt: Date;
+}
 
 interface ShareReviewDoc {
   _id: string;
   ownerId?: string;
+  ownerKeyHash?: string;
   payload: SharedReviewPayload;
   expiresAt: Date;
 }
@@ -62,56 +74,99 @@ async function shareCollection() {
   return getDb().collection<ShareReviewDoc>("shareReviews");
 }
 
+const memoryShareStore = new Map<string, ShareRecord>();
+
+export interface SaveShareOptions {
+  ownerId?: string;
+  ownerKeyHash?: string;
+  /** Restart the expiry clock (new share or owner re-share). Client updates keep the current expiry. */
+  extendExpiry?: boolean;
+}
+
 /**
  * Stores a review link. With a database configured the link survives restarts and
  * belongs to the signed-in sharer (`ownerId`); otherwise Redis or server memory hold it.
- * Every save restarts the 14-day expiry.
  */
-export async function saveSharedReview(
-  payload: SharedReviewPayload,
-  { ownerId }: { ownerId?: string } = {}
-): Promise<void> {
+export async function saveSharedReview(payload: SharedReviewPayload, options: SaveShareOptions = {}): Promise<void> {
+  const ttl = getShareTtlSeconds();
+  const newExpiry = new Date(Date.now() + ttl * 1000);
+  const extras = {
+    ...(options.ownerId ? { ownerId: options.ownerId } : {}),
+    ...(options.ownerKeyHash ? { ownerKeyHash: options.ownerKeyHash } : {}),
+  };
+
   if (isDatabaseEnabled()) {
     const col = await shareCollection();
-    const expiresAt = new Date(Date.now() + SHARE_TTL_SECONDS * 1000);
     await col.updateOne(
       { _id: payload.token },
-      { $set: { payload, expiresAt, ...(ownerId ? { ownerId } : {}) } },
+      options.extendExpiry
+        ? { $set: { payload, expiresAt: newExpiry, ...extras } }
+        : { $set: { payload, ...extras }, $setOnInsert: { expiresAt: newExpiry } },
       { upsert: true }
     );
     return;
   }
+
+  const existing = await getShareRecord(payload.token);
+  const record: ShareRecord = {
+    payload,
+    ownerId: options.ownerId ?? existing?.ownerId,
+    ownerKeyHash: options.ownerKeyHash ?? existing?.ownerKeyHash,
+    expiresAt: options.extendExpiry || !existing ? newExpiry : existing.expiresAt,
+  };
   const redis = getRedis();
   if (redis) {
-    await redis.set(
-      `briefready:share:${payload.token}`,
-      JSON.stringify(payload),
-      "EX",
-      SHARE_TTL_SECONDS
-    );
+    const seconds = Math.max(1, Math.ceil((record.expiresAt.getTime() - Date.now()) / 1000));
+    await redis.set(`briefready:share:${payload.token}`, JSON.stringify(record), "EX", seconds);
     return;
   }
-  memoryShareStore.set(payload.token, payload);
+  memoryShareStore.set(payload.token, record);
 }
 
-export async function getSharedReview(
-  token: string
-): Promise<SharedReviewPayload | null> {
+export async function getShareRecord(token: string): Promise<ShareRecord | null> {
   if (isDatabaseEnabled()) {
     const col = await shareCollection();
     // The TTL monitor runs about once a minute, so check the expiry here too.
     const doc = await col.findOne({ _id: token, expiresAt: { $gt: new Date() } });
-    return doc?.payload ?? null;
+    return doc ? { payload: doc.payload, ownerId: doc.ownerId, ownerKeyHash: doc.ownerKeyHash, expiresAt: doc.expiresAt } : null;
   }
   const redis = getRedis();
   if (redis) {
     const raw = await redis.get(`briefready:share:${token}`);
     if (!raw) return null;
     try {
-      return JSON.parse(raw) as SharedReviewPayload;
+      const parsed = JSON.parse(raw);
+      // Older entries stored the payload directly.
+      if (parsed && parsed.payload) return { ...parsed, expiresAt: new Date(parsed.expiresAt) } as ShareRecord;
+      return { payload: parsed as SharedReviewPayload, expiresAt: new Date(Date.now() + 60_000) };
     } catch {
       return null;
     }
   }
-  return memoryShareStore.get(token) ?? null;
+  const record = memoryShareStore.get(token);
+  if (!record) return null;
+  if (record.expiresAt.getTime() <= Date.now()) {
+    memoryShareStore.delete(token);
+    return null;
+  }
+  return record;
+}
+
+export async function getSharedReview(token: string): Promise<SharedReviewPayload | null> {
+  return (await getShareRecord(token))?.payload ?? null;
+}
+
+/** Revokes a review link immediately. */
+export async function deleteSharedReview(token: string): Promise<void> {
+  if (isDatabaseEnabled()) {
+    const col = await shareCollection();
+    await col.deleteOne({ _id: token });
+    return;
+  }
+  const redis = getRedis();
+  if (redis) {
+    await redis.del(`briefready:share:${token}`);
+    return;
+  }
+  memoryShareStore.delete(token);
 }

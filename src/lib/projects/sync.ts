@@ -148,6 +148,7 @@ export function conflictCopy(local: WorkspaceProject, newId: string, now: string
   };
   // The review link belongs to the original; two projects checking one link would double every alert.
   delete copy.shareToken;
+  delete copy.shareOwnerKey;
   delete copy.clientReview;
   // Its review status came from that link, so the copy starts again as a draft.
   copy.status = "draft";

@@ -186,7 +186,8 @@ export interface UserStoryItem {
   benefit: string;
   formattedStory: string;
   acceptanceCriteria: string[];
-  source: "ai_generated" | "manual";
+  /** "template" = built by the offline generator, not by AI. */
+  source: "ai_generated" | "template" | "manual";
   verified: boolean;
 }
 
@@ -198,7 +199,7 @@ export interface TestCaseItem {
   steps: string[];
   expectedResult: string;
   priority: PriorityLevel;
-  source: "ai_generated" | "manual";
+  source: "ai_generated" | "template" | "manual";
   verified: boolean;
 }
 
@@ -298,5 +299,7 @@ export interface WorkspaceProject {
   versions: ProjectVersionSnapshot[];
   clientComments: ClientReviewComment[];
   shareToken?: string;
+  /** Secret returned when the link was created; proves this browser/account may update or revoke it. */
+  shareOwnerKey?: string;
   clientReview?: ClientReviewState;
 }

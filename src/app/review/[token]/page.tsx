@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import { clientFacingText } from "@/lib/share/client-text";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Check, Loader2 } from "lucide-react";
@@ -36,7 +37,7 @@ function ClientReviewContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [clientName, setClientName] = useState("Client Reviewer");
+  const [clientName, setClientName] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [approvals, setApprovals] = useState<
     Record<string, "approved" | "changes_requested">
@@ -79,6 +80,10 @@ function ClientReviewContent() {
     overallStatus?: "approved" | "changes_requested"
   ) => {
     if (!data) return;
+    if (!clientName.trim()) {
+      setFeedback("Please add your name before sending, so the team knows who responded.");
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -86,7 +91,7 @@ function ClientReviewContent() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          clientName: clientName.trim() || "Client Reviewer",
+          clientName: clientName.trim(),
           questionAnswers: answers,
           requirementApprovals: approvals,
           requirementNotes: Object.fromEntries(
@@ -130,7 +135,7 @@ function ClientReviewContent() {
           This review link isn&apos;t available
         </h1>
         <p className="mt-2 max-w-md text-[15px] text-graphite">
-          {error ?? "The link may have expired (links last 14 days) or been mistyped."} Ask the person who
+          {error ?? "The link may have expired, been revoked, or been mistyped."} Ask the person who
           sent it for a new one.
         </p>
         <ButtonLink href="/" variant="secondary" className="mt-6">
@@ -202,6 +207,9 @@ function ClientReviewContent() {
             type="text"
             value={clientName}
             onChange={(e) => setClientName(e.target.value)}
+            autoComplete="name"
+            required
+            maxLength={120}
             className={cn(inputClasses, "mt-1.5 max-w-xs")}
           />
         </section>
@@ -225,10 +233,10 @@ function ClientReviewContent() {
                 <li key={req.id} className="grid gap-4 py-5 sm:grid-cols-[1fr_auto]">
                   <div className="min-w-0">
                     <p className="text-[13px] text-graphite">
-                      <span className="font-mono">{req.id}</span> <span aria-hidden="true">/</span> {req.category}
+                      {req.category}
                     </p>
-                    <h3 className="mt-0.5 text-[16px] font-semibold text-ink">{req.title}</h3>
-                    <p className="mt-1 text-[15px] text-graphite">{req.description}</p>
+                    <h3 className="mt-0.5 text-[16px] font-semibold text-ink">{clientFacingText(req.title)}</h3>
+                    <p className="mt-1 text-[15px] text-graphite">{clientFacingText(req.description)}</p>
                     {req.evidence && (
                       <blockquote className="mt-3 border-l-2 border-rule-strong pl-3">
                         <p className="font-serif-display text-[16px] leading-relaxed text-ink">
@@ -298,9 +306,9 @@ function ClientReviewContent() {
               <li key={q.id}>
                 <label htmlFor={`answer-${q.id}`} className="flex gap-3 text-[16px] font-semibold text-ink">
                   <span className="text-graphite tabular-nums">{idx + 1}.</span>
-                  <span>{q.question}</span>
+                  <span>{clientFacingText(q.question)}</span>
                 </label>
-                <p className="mt-1 pl-7 text-[14px] text-graphite">{q.whyItMatters}</p>
+                <p className="mt-1 pl-7 text-[14px] text-graphite">{clientFacingText(q.whyItMatters)}</p>
                 <div className="mt-2 pl-7">
                   <textarea
                     id={`answer-${q.id}`}

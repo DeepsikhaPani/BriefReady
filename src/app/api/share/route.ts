@@ -1,73 +1,78 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/server";
-import { getSharedReview, saveSharedReview, SharedReviewPayload } from "@/lib/share/store";
-
-const CreateShareSchema = z.object({
-  projectId: z.string().min(1),
-  projectName: z.string().min(1).max(200),
-  projectDescription: z.string().max(2000).default(""),
-  status: z
-    .enum(["draft", "awaiting_review", "approved", "changes_requested"])
-    .default("awaiting_review"),
-  requirements: z.array(z.any()).default([]),
-  clarificationQuestions: z.array(z.any()).default([]),
-  brief: z.any().nullable().default(null),
-  existingToken: z.string().optional(),
-});
+import { guardJsonRequest } from "@/lib/security/guard";
+import { getShareRecord, getShareTtlSeconds, saveSharedReview, SharedReviewPayload } from "@/lib/share/store";
+import { CreateShareSchema, hashOwnerKey, MAX_SHARE_BYTES, newOwnerKey, ownerKeyMatches } from "@/lib/share/schema";
 
 export async function POST(request: NextRequest) {
-  let body: unknown;
+  const guard = await guardJsonRequest(request, { scope: "share_write", maxBytes: MAX_SHARE_BYTES });
+  if (!guard.ok) return guard.response;
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  }
+    const parsed = CreateShareSchema.safeParse(guard.body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "The review snapshot is invalid or too large.", code: "INVALID_INPUT" },
+        { status: 400 }
+      );
+    }
+    const data = parsed.data;
+    const owner = await getSessionUser(request.headers);
 
-  const parsed = CreateShareSchema.safeParse(body);
-  if (!parsed.success) {
+    // Updating an existing link needs proof of ownership: the owner key handed out when it
+    // was created, or the signed-in account that created it. Anyone else holding the link
+    // (the client) can only answer, approve and comment through PATCH /api/share/[token].
+    let previous: SharedReviewPayload | null = null;
+    let token: string | null = null;
+    if (data.existingToken) {
+      const record = await getShareRecord(data.existingToken);
+      if (record) {
+        const isOwner =
+          ownerKeyMatches(data.ownerKey, record.ownerKeyHash) || Boolean(owner && record.ownerId && record.ownerId === owner.id);
+        if (record.ownerKeyHash || record.ownerId) {
+          if (!isOwner) {
+            return NextResponse.json({ error: "Only the person who shared this link can update it.", code: "NOT_OWNER" }, { status: 403 });
+          }
+          token = data.existingToken;
+        }
+        // Links created before owner keys existed get a fresh token; earlier client input is carried over.
+        previous = record.payload;
+      }
+    }
+    token ??= crypto.randomBytes(24).toString("hex");
+
+    const ownerKey = data.ownerKey && token === data.existingToken ? data.ownerKey : newOwnerKey();
+
+    const payload: SharedReviewPayload = {
+      token,
+      projectId: data.projectId,
+      projectName: data.projectName,
+      projectDescription: data.projectDescription,
+      status: data.status === "draft" ? "awaiting_review" : data.status,
+      sharedAt: new Date().toISOString(),
+      requirements: data.requirements,
+      clarificationQuestions: data.clarificationQuestions,
+      brief: data.brief,
+      clientAnswers: previous?.clientAnswers ?? {},
+      clientApprovals: previous?.clientApprovals ?? {},
+      clientRequirementNotes: previous?.clientRequirementNotes ?? {},
+      comments: previous?.comments ?? [],
+      reviewerName: previous?.reviewerName,
+      clientUpdatedAt: previous?.clientUpdatedAt,
+    } as unknown as SharedReviewPayload;
+
+    await saveSharedReview(payload, { ownerId: owner?.id, ownerKeyHash: hashOwnerKey(ownerKey), extendExpiry: true });
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid share payload." },
-      { status: 400 }
+      {
+        token,
+        ownerKey,
+        reviewPath: `/review/${token}`,
+        sharedAt: payload.sharedAt,
+        expiresAt: new Date(Date.now() + getShareTtlSeconds() * 1000).toISOString(),
+      },
+      { headers: { "Cache-Control": "no-store" } }
     );
+  } finally {
+    await guard.release();
   }
-
-  const token =
-    parsed.data.existingToken && /^[a-f0-9]{32,64}$/.test(parsed.data.existingToken)
-      ? parsed.data.existingToken
-      : crypto.randomBytes(24).toString("hex");
-
-  // Re-sharing updates the snapshot but keeps everything the client already sent.
-  const previous = parsed.data.existingToken && token === parsed.data.existingToken
-    ? await getSharedReview(token)
-    : null;
-
-  const payload: SharedReviewPayload = {
-    token,
-    projectId: parsed.data.projectId,
-    projectName: parsed.data.projectName,
-    projectDescription: parsed.data.projectDescription,
-    status:
-      parsed.data.status === "draft" ? "awaiting_review" : parsed.data.status,
-    sharedAt: new Date().toISOString(),
-    requirements: parsed.data.requirements,
-    clarificationQuestions: parsed.data.clarificationQuestions,
-    brief: parsed.data.brief,
-    clientAnswers: previous?.clientAnswers ?? {},
-    clientApprovals: previous?.clientApprovals ?? {},
-    clientRequirementNotes: previous?.clientRequirementNotes ?? {},
-    comments: previous?.comments ?? [],
-    reviewerName: previous?.reviewerName,
-    clientUpdatedAt: previous?.clientUpdatedAt,
-  };
-
-  // A signed-in sharer owns the link, so it's included in their export and removed with their account.
-  const owner = await getSessionUser(request.headers);
-  await saveSharedReview(payload, { ownerId: owner?.id });
-  return NextResponse.json({
-    token,
-    reviewPath: `/review/${token}`,
-    sharedAt: payload.sharedAt,
-  });
 }

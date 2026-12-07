@@ -199,6 +199,7 @@ export function duplicateProjectRecord(
     updatedAt: now,
     lastAccessedAt: now,
     shareToken: undefined,
+    shareOwnerKey: undefined,
     changeHistory: [
       {
         id: crypto.randomUUID(),

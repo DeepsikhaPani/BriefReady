@@ -21,6 +21,8 @@ import {
   openPrintablePDFView,
 } from "@/lib/export/document-generator";
 import { copyToClipboard } from "@/lib/utils/export";
+import { buildSharePayload } from "@/lib/share/payload";
+import { fileSlug, projectDisplayName } from "@/lib/projects/display-name";
 import { TestCaseItem, UserStoryItem, WorkspaceProject } from "@/types/project";
 
 interface ExportShareTabProps {
@@ -29,7 +31,9 @@ interface ExportShareTabProps {
     userStories: UserStoryItem[],
     testCases: TestCaseItem[]
   ) => void;
-  onUpdateShareToken: (token: string) => void;
+  onUpdateShareToken: (token: string, ownerKey?: string) => void;
+  /** Forgets the link locally after it was revoked on the server. */
+  onRevokeShare: () => void;
   /** Pulls the client's latest responses into the workspace. */
   onCheckReview: () => void;
   checkingReview: boolean;
@@ -39,6 +43,7 @@ export function ExportShareTab({
   project,
   onUpdateDevPrep,
   onUpdateShareToken,
+  onRevokeShare,
   onCheckReview,
   checkingReview,
 }: ExportShareTabProps) {
@@ -46,6 +51,7 @@ export function ExportShareTab({
   const [format, setFormat] = useState<ExportFormat>("markdown");
   const [generatingDevPrep, setGeneratingDevPrep] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [revoking, setRevoking] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const preview = generateExportContent(project, scope);
@@ -55,17 +61,15 @@ export function ExportShareTab({
       : "";
 
   const handleExport = () => {
-    const slug = project.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") || "briefready";
+    const slug = fileSlug(projectDisplayName(project));
+    const scopeLabel = scope.replace(/_/g, "-");
 
     if (format === "markdown") {
-      downloadTextFile(`${slug}-${scope}.md`, preview.markdown, "text/markdown");
+      downloadTextFile(`${slug}-${scopeLabel}.md`, preview.markdown, "text/markdown");
     } else if (format === "txt") {
-      downloadTextFile(`${slug}-${scope}.txt`, preview.text, "text/plain");
+      downloadTextFile(`${slug}-${scopeLabel}.txt`, preview.text, "text/plain");
     } else if (format === "docx") {
-      downloadDocxFile(`${slug}-${scope}.docx`, project, scope);
+      downloadDocxFile(`${slug}-${scopeLabel}.docx`, project, scope);
     } else if (format === "pdf") {
       const ok = openPrintablePDFView(project, scope);
       if (!ok) {
@@ -108,28 +112,54 @@ export function ExportShareTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId: project.id,
-          projectName: project.name,
+          projectName: projectDisplayName(project),
           projectDescription: project.description,
           // Re-sharing after changes starts a new round of review.
           status: project.status === "changes_requested" ? "awaiting_review" : project.status,
-          requirements: project.analysis?.requirements ?? [],
-          clarificationQuestions:
-            project.analysis?.clarificationQuestions ?? [],
-          brief: project.editableBrief,
+          ...buildSharePayload(project),
           existingToken: project.shareToken,
+          ownerKey: project.shareOwnerKey,
         }),
       });
       const json = await res.json();
-      if (res.ok && json.token) {
-        onUpdateShareToken(json.token);
+      if (!res.ok) {
+        setStatusMessage(typeof json?.error === "string" ? json.error : "Couldn't create the review link. Try again.");
+        return;
+      }
+      if (json.token) {
+        onUpdateShareToken(json.token, json.ownerKey);
         setStatusMessage(
-          project.shareToken
+          project.shareToken && json.token !== project.shareToken
+            ? "This link was replaced with a new, protected one. Send the client the new link below."
+            : project.shareToken
             ? "Link updated. The client sees your changes, and their earlier answers are kept."
             : "Review link ready. Responses show up in your Summary on their own."
         );
       }
     } finally {
       setSharing(false);
+    }
+  };
+
+  const handleRevokeShareLink = async () => {
+    if (!project.shareToken) return;
+    if (typeof window !== "undefined" && !window.confirm("Revoke this review link? The client will no longer be able to open it.")) return;
+    setRevoking(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch(`/api/share/${encodeURIComponent(project.shareToken)}`, {
+        method: "DELETE",
+        headers: project.shareOwnerKey ? { "X-Share-Owner-Key": project.shareOwnerKey } : {},
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMessage(typeof json?.error === "string" ? json.error : "Couldn't revoke the link. Try again.");
+        return;
+      }
+      onRevokeShare();
+      setStatusMessage("Review link revoked.");
+    } finally {
+      setRevoking(false);
     }
   };
 
@@ -234,6 +264,16 @@ export function ExportShareTab({
                   className={`h-3.5 w-3.5 ${checkingReview ? "animate-spin" : ""}`}
                 />
                 Check for responses
+              </button>
+            )}
+            {project.shareToken && (
+              <button
+                type="button"
+                disabled={revoking}
+                onClick={handleRevokeShareLink}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong px-3 py-1.5 text-xs font-medium text-ink hover:bg-sunk"
+              >
+                Revoke link
               </button>
             )}
           </div>
