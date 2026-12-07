@@ -36,7 +36,7 @@ interface FloatingAssistantProps {
   /** A floating panel opened from the round button in the corner. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Lifts the button and panel above the fixed next-step bar. */
+  /** Lifts the button and panel above the next-step bar, which is only pinned on phones. */
   aboveNextBar?: boolean;
   isAnalyzing?: boolean;
   analysisError?: string | null;
@@ -402,7 +402,7 @@ export function FloatingAssistant({
           aria-label="Ask the assistant"
           className={cn(
             "group fixed right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-ink px-3 text-[15px] font-semibold text-paper shadow-overlay transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action sm:right-6 sm:pr-5 sm:pl-4",
-            aboveNextBar ? "bottom-[136px] md:bottom-24" : "bottom-[84px] md:bottom-6"
+            aboveNextBar ? "bottom-[136px] md:bottom-6" : "bottom-[84px] md:bottom-6"
           )}
         >
           <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-action text-action-ink">
@@ -423,7 +423,7 @@ export function FloatingAssistant({
           className={cn(
             "assistant-pop fixed right-3 z-50 flex w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[14px] border border-rule bg-surface shadow-overlay sm:right-6",
             aboveNextBar
-              ? "bottom-[132px] h-[min(600px,calc(100dvh-150px))] md:bottom-24 md:h-[min(600px,calc(100dvh-8rem))]"
+              ? "bottom-[132px] h-[min(600px,calc(100dvh-150px))] md:bottom-6 md:h-[min(600px,calc(100dvh-6rem))]"
               : "bottom-[80px] h-[min(600px,calc(100dvh-100px))] md:bottom-6 md:h-[min(600px,calc(100dvh-6rem))]"
           )}
         >

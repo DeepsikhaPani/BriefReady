@@ -1,8 +1,9 @@
 "use client";
 
 import { projectStatusLabel } from "@/lib/workspace/stages";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   Copy,
   Download,
@@ -21,6 +22,7 @@ import {
   generateExportContent,
   openPrintablePDFView,
 } from "@/lib/export/document-generator";
+import { cn } from "@/lib/cn";
 import { copyToClipboard } from "@/lib/utils/export";
 import { buildSharePayload } from "@/lib/share/payload";
 import { fileSlug, projectDisplayName } from "@/lib/projects/display-name";
@@ -54,6 +56,27 @@ export function ExportShareTab({
   const [sharing, setSharing] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shareUrlRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
+
+  const copyShareLink = async (url: string) => {
+    const result = await copyToClipboard(url);
+    if (!result.ok && shareUrlRef.current) {
+      // Select the link so it can be copied by hand.
+      const range = document.createRange();
+      range.selectNodeContents(shareUrlRef.current);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+    setCopyState(result.ok ? "copied" : "failed");
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopyState("idle"), result.ok ? 2000 : 4000);
+  };
 
   const preview = generateExportContent(project, scope);
   const shareUrl =
@@ -223,18 +246,33 @@ export function ExportShareTab({
 
         {shareUrl && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-rule bg-sunk p-3 text-[14px]">
-            <span className="truncate font-mono text-action">{shareUrl}</span>
+            <span ref={shareUrlRef} className="truncate font-mono text-action">{shareUrl}</span>
             <button
               type="button"
-              onClick={async () => {
-                await copyToClipboard(shareUrl);
-                setStatusMessage("Client review link copied to clipboard.");
-              }}
-              className="ml-auto inline-flex items-center gap-1 rounded-lg border border-rule-strong bg-surface px-2.5 py-1 font-medium text-ink"
+              onClick={() => void copyShareLink(shareUrl)}
+              className={cn(
+                "ml-auto inline-flex items-center gap-1 rounded-lg border bg-surface px-2.5 py-1 font-medium transition-colors",
+                copyState === "copied"
+                  ? "border-confirmed text-confirmed"
+                  : copyState === "failed"
+                    ? "border-missing text-missing"
+                    : "border-rule-strong text-ink hover:bg-sunk"
+              )}
             >
-              <Copy className="h-3 w-3" />
-              Copy link
+              {copyState === "copied" ? (
+                <Check className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3 w-3" aria-hidden="true" />
+              )}
+              {copyState === "copied" ? "Copied" : copyState === "failed" ? "Press Ctrl+C to copy" : "Copy link"}
             </button>
+            <span role="status" aria-live="polite" className="sr-only">
+              {copyState === "copied"
+                ? "Client review link copied."
+                : copyState === "failed"
+                  ? "Couldn't copy automatically. The link is selected; press Ctrl+C to copy it."
+                  : ""}
+            </span>
           </div>
         )}
       </section>

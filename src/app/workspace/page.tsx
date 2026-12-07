@@ -190,10 +190,13 @@ export default function WorkspacePage() {
 
   // The client's responses on the review link: checked on load, on focus and every 45 seconds.
   const [clientAlert, setClientAlert] = useState<ClientAlertData | null>(null);
-  const [reviewCheck, setReviewCheck] = useState<{ checking: boolean; error: string | null }>({
-    checking: false,
-    error: null,
-  });
+  // Kept per project: background checks of other shared projects must not show their errors here.
+  const [reviewChecks, setReviewChecks] = useState<Record<string, { checking: boolean; error: string | null }>>({});
+  const setReviewCheck = useCallback(
+    (projectId: string, value: { checking: boolean; error: string | null }) =>
+      setReviewChecks((prev) => ({ ...prev, [projectId]: value })),
+    []
+  );
   const [alertPermission, setAlertPermission] = useState<NotificationPermission | "unsupported">("unsupported");
   const projectsRef = useRef(projects);
   const baseTitleRef = useRef<string | null>(null);
@@ -405,11 +408,11 @@ export default function WorkspacePage() {
       const target = projectsRef.current.find((p) => p.id === projectId);
       const token = target?.shareToken;
       if (!target || !token) return;
-      if (manual) setReviewCheck({ checking: true, error: null });
+      if (manual) setReviewCheck(projectId, { checking: true, error: null });
       try {
         const res = await fetch(`/api/share/${encodeURIComponent(token)}`, { cache: "no-store" });
         if (!res.ok) {
-          setReviewCheck({
+          setReviewCheck(projectId, {
             checking: false,
             error:
               res.status === 404
@@ -423,7 +426,7 @@ export default function WorkspacePage() {
         const payload = (await res.json()) as SharedReviewPayload;
         const latest = projectsRef.current.find((p) => p.id === projectId);
         if (!latest) return;
-        setReviewCheck({ checking: false, error: null });
+        setReviewCheck(projectId, { checking: false, error: null });
 
         const now = new Date().toISOString();
         if (latest.clientReview && latest.clientReview.clientUpdatedAt === payload.clientUpdatedAt) {
@@ -469,10 +472,10 @@ export default function WorkspacePage() {
           showFeedback("success", "Synced the client's review.");
         }
       } catch {
-        setReviewCheck({ checking: false, error: manual ? "Couldn't reach the server. Check your connection." : null });
+        setReviewCheck(projectId, { checking: false, error: manual ? "Couldn't reach the server. Check your connection." : null });
       }
     },
-    [showFeedback]
+    [showFeedback, setReviewCheck]
   );
 
   // Check every shared project once on load, so changes requested elsewhere still surface.
@@ -594,6 +597,7 @@ export default function WorkspacePage() {
   };
 
   const activeAttention = clientAttentionCount(activeProject);
+  const reviewCheck = reviewChecks[activeProject.id] ?? { checking: false, error: null };
   const latestRequestTextRef = useRef(activeProject.requestText);
   useEffect(() => {
     latestRequestTextRef.current = activeProject.requestText;
@@ -1148,6 +1152,17 @@ ${incoming}`;
             )}
           </nav>
 
+          {showNextBar && (
+            <NextStepBar
+              variant="card"
+              step={nextStep}
+              currentStage={section}
+              onAct={actOnNextStep}
+              busy={reviewCheck.checking && nextStep.tone === "waiting"}
+              className="mb-3"
+            />
+          )}
+
           <div className="space-y-1 border-t border-rule pt-3">
             <button
               type="button"
@@ -1178,7 +1193,7 @@ ${incoming}`;
           tabIndex={-1}
           className={cn(
             "min-w-0 flex-1 px-4 pt-6 outline-none sm:px-6 lg:px-10 lg:pt-8",
-            showNextBar ? "pb-48 md:pb-32" : "pb-28 md:pb-16"
+            showNextBar ? "pb-48 md:pb-16" : "pb-28 md:pb-16"
           )}
         >
           {view === "projects" ? (
@@ -1554,7 +1569,7 @@ ${incoming}`;
           currentStage={section}
           onAct={actOnNextStep}
           busy={reviewCheck.checking && nextStep.tone === "waiting"}
-          className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 md:bottom-0 md:left-60"
+          className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 md:hidden"
         />
       )}
 
@@ -1606,7 +1621,7 @@ ${incoming}`;
           aria-live="polite"
           className={cn(
             "toast-in fixed left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-[var(--radius-control)] bg-ink px-4 py-3 text-[15px] font-medium text-paper shadow-overlay",
-            showNextBar ? "bottom-[136px] md:bottom-24" : "bottom-[88px] md:bottom-6"
+            showNextBar ? "bottom-[136px] md:bottom-6" : "bottom-[88px] md:bottom-6"
           )}
         >
           {toast.type === "success" ? (
