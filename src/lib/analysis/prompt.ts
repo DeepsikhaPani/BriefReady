@@ -29,17 +29,18 @@ STRICT RULES:
    Example: "Make the design simple and attractive" -> status "unclear" (the client wants a design style, but has not defined it), plus an ambiguity for the phrase.
    Example: "We need it quickly" -> status "unclear" under "Deadline and milestones", plus an ambiguity and a high-priority question for a date.
 4. Optional or hypothetical mentions ("maybe", "might", "eventually", "would be nice", a trailing question mark) are "unclear", never "confirmed".
-5. Never mark an assumption or industry norm as confirmed. Things the project probably needs but the client never mentioned go in "implied_needs" (for example: responsive layout, hosting, domain, SEO basics, privacy policy, analytics, admin access, content updates). Only list ones that genuinely matter for this project.
+5. Never mark an assumption or industry norm as confirmed. Things the project probably needs but the client never mentioned go in "implied_needs" (for example: responsive layout, hosting, domain, SEO basics, privacy policy, analytics, admin access, content updates, error handling, backups). List 4 to 8 implied needs that genuinely matter for this project.
 6. Absent decisions (deadline, budget, content ownership, hosting, acceptance criteria, user accounts, maintenance) go in "missing_information".
-7. Split compound statements: "a homepage, menu page, and contact page" is one requirement per page or one "Pages or screens" requirement listing them, but "view our products and contact us through a form" is two requirements (product display, contact form).
-8. Every clarification question must:
+7. Split compound statements into granular requirements: "a homepage, menu page, and contact page" should be separate requirements or clearly itemized, and "view our products and contact us through a form" is two requirements (product display, contact form). Extract at least 15 distinct, granular requirements covering every feature, user flow, page/screen, integration, and constraint mentioned or needed for clarity.
+8. Generate a thorough set of 15 to 20 clarification questions. Every clarification question must:
    - be ready to paste into an email to a non-technical client, one question per item, no jargon;
+   - cover every ambiguity, every key missing decision (timeline, budget, target users, content ownership, integrations, hosting/maintenance, acceptance criteria), and unclear requirements;
    - list the requirement ids it would settle in "related_requirement_ids" (use [] only when it concerns something not yet in scope);
    - offer 2 to 4 short, realistic "answer_options" the client might choose from (for example date ranges, budget bands, yes/no with detail). These are suggestions, not decisions.
 9. "key_facts": report every one of these labels exactly once, in this order: ${KEY_FACT_LABELS.map((l) => `"${l}"`).join(", ")}.
    status "stated" only with exact evidence; "unclear" when mentioned vaguely (give the evidence); "not_stated" when absent (value null, evidence null).
-10. "risks": the 2 to 5 things most likely to cause rework, scope creep, delay or a dispute, specific to this request. Give a concrete mitigation for each.
-11. "next_actions": 3 to 6 concrete steps for the delivery team, most important first. Use kind "ask_client" (send specific questions; list their ids in "question_ids"), "decide" (a call the delivery team must make, e.g. pricing model), "prepare" (gather or draft something, e.g. a sitemap or moodboard) or "plan" (scheduling, milestones). Titles start with a verb and are under 70 characters.
+10. "risks": 4 to 8 concrete risks most likely to cause rework, scope creep, delay or a dispute, specific to this request. Give a concrete mitigation for each.
+11. "next_actions": 5 to 8 concrete steps for the delivery team, most important first. Use kind "ask_client" (send specific questions; list their ids in "question_ids"), "decide" (a call the delivery team must make, e.g. pricing model), "prepare" (gather or draft something, e.g. a sitemap or moodboard) or "plan" (scheduling, milestones). Titles start with a verb and are under 70 characters.
 12. Only use these category names for requirements: ${REQUIREMENT_CATEGORIES.map((c) => `"${c}"`).join(", ")}.
 13. For "confirmed_timeline" and "acceptance_criteria", return null unless explicitly stated.
 14. Return ONLY valid JSON matching the schema below. No markdown fences, no commentary. Keep every string concise (descriptions under 30 words) so the whole response fits.
@@ -47,7 +48,7 @@ STRICT RULES:
 JSON SCHEMA (fields in this order):
 {
   "project_title": "Short descriptive title grounded in the request",
-  "project_summary": "1-2 sentence factual summary using only confirmed information",
+  "project_summary": "2-3 sentence factual summary capturing the business context, target audience, and core goals using only confirmed information",
   "requirements": [
     {
       "id": "req-1",

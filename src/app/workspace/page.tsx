@@ -793,6 +793,18 @@ export default function WorkspacePage() {
         go(target);
         return `Opened ${STAGE_LABELS[target]}`;
       }
+      case "start_project": {
+        const fresh: WorkspaceProject = {
+          ...createEmptyProject(),
+          name: action.name.trim() || "New Project",
+          requestText: action.requestText.trim(),
+        };
+        setProjects((list) => [fresh, ...list]);
+        setActiveProjectId(fresh.id);
+        go("request");
+        showFeedback("success", `Started project "${fresh.name}".`);
+        return `Started project "${fresh.name}"`;
+      }
     }
   };
 

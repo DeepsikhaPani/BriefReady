@@ -90,6 +90,11 @@ const AssistantActionSchema = z.discriminatedUnion("type", [
     description: z.string().min(1).max(600),
   }),
   z.object({ type: z.literal("open_section"), section: z.enum(SECTIONS) }),
+  z.object({
+    type: z.literal("start_project"),
+    name: z.string().min(1).max(120),
+    requestText: z.string().min(1).max(15000),
+  }),
 ]);
 
 type AssistantAction = z.infer<typeof AssistantActionSchema>;

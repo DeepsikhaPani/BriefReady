@@ -14,7 +14,8 @@ export type AssistantAction =
   | { type: "add_requirement"; title: string; description: string }
   | { type: "update_requirement"; requirementId: string; title?: string; description: string }
   /** The server still speaks the older section names; toStage() maps them. */
-  | { type: "open_section"; section: string };
+  | { type: "open_section"; section: string }
+  | { type: "start_project"; name: string; requestText: string };
 
 interface ChatTurn {
   id: string;
@@ -95,6 +96,8 @@ function describe(action: AssistantAction, analysis: AnalysisResult | null): str
     }
     case "open_section":
       return `Open ${STAGE_LABELS[toStage(action.section) ?? "review"]}`;
+    case "start_project":
+      return `Start new project: "${action.name}"`;
   }
 }
 
@@ -336,9 +339,9 @@ export function FloatingAssistant({
       prev.map((t) =>
         t.id === turnId
           ? {
-              ...t,
-              actions: t.actions?.map((a, i) => (i === index ? { ...a, state: apply ? "applied" : "dismissed" } : a)),
-            }
+            ...t,
+            actions: t.actions?.map((a, i) => (i === index ? { ...a, state: apply ? "applied" : "dismissed" } : a)),
+          }
           : t
       )
     );
@@ -359,6 +362,17 @@ export function FloatingAssistant({
 
   return (
     <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => onOpenChange(true)}
+          aria-label="Open project assistant"
+          className="fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border border-action/20 bg-action px-4 py-3 text-[14px] font-semibold text-white shadow-overlay transition-transform hover:scale-[1.03] active:scale-[0.98]"
+        >
+          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden sm:inline">Assistant</span>
+        </button>
+      )}
       {open && (
         <div
           aria-hidden="true"

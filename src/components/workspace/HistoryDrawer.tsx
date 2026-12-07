@@ -43,7 +43,7 @@ export function HistoryDrawer({
         aria-labelledby="history-title"
         className="drawer-in absolute inset-y-0 right-0 flex w-full max-w-xl flex-col border-l border-rule bg-paper shadow-overlay"
       >
-        <div className="flex items-center justify-between border-b border-rule bg-surface px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-rule bg-surface px-4 py-3 sm:px-5 sm:py-3.5">
           <h2 id="history-title" className="text-[18px] font-semibold text-ink">
             History
           </h2>
@@ -57,7 +57,7 @@ export function HistoryDrawer({
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
       </div>
     </div>
   );

@@ -60,11 +60,11 @@ export function ChangeHistoryTab({
   return (
     <div className="space-y-6">
       {/* Version Snapshots & Comparison */}
-      <section className="rounded-2xl border border-rule bg-surface p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+      <section className="rounded-2xl border border-rule bg-surface p-4 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <GitCompare className="h-4 w-4 text-action" />
+              <GitCompare className="h-4 w-4 shrink-0 text-action" />
               Version Snapshots &amp; Comparison ({project.versions.length})
             </h2>
             <p className="text-[13px] text-graphite">
@@ -80,14 +80,14 @@ export function ChangeHistoryTab({
               );
               setSnapshotLabel("");
             }}
-            className="flex gap-2"
+            className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row"
           >
             <input
               type="text"
               value={snapshotLabel}
               onChange={(e) => setSnapshotLabel(e.target.value)}
               placeholder="Snapshot label (e.g., Post-Client Call)"
-              className="rounded-lg border border-rule-strong px-3 py-1.5 text-[13px]"
+              className="min-w-0 flex-1 rounded-lg border border-rule-strong px-3 py-1.5 text-[13px] sm:w-56"
             />
             <button
               type="submit"
