@@ -232,6 +232,9 @@ export function EmailComposerTab({
     onFeedback("success", "Gmail disconnected.");
   };
 
+  // Sending through Gmail is available here, but only to people with an account.
+  const needsAccount = gmailStatus.enabled && gmailStatus.configured && !gmailStatus.signedIn;
+
   return (
     <div className="space-y-4">
       {/* Gmail Connection Bar */}
@@ -243,7 +246,9 @@ export function EmailComposerTab({
               Email the client
             </h3>
             <p className="text-[13px] text-graphite">
-              {gmailStatus.enabled
+              {needsAccount
+                ? "You need to create an account to send email with Gmail. You can still copy the email and send it from your own mail app."
+                : gmailStatus.enabled
                 ? "Drafts are grounded in confirmed project context. Explicit confirmation is required before sending."
                 : "Drafts are grounded in confirmed project context. Copy the email to send it from your own mail app."}
             </p>
@@ -267,14 +272,22 @@ export function EmailComposerTab({
                   Disconnect
                 </button>
               </>
-            ) : gmailStatus.configured && !gmailStatus.signedIn ? (
-              // Gmail is connected to a BriefReady account, so signed-out visitors sign in first.
-              <a
-                href={`/signin?next=${encodeURIComponent("/workspace")}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-sunk"
-              >
-                Sign in to send with Gmail
-              </a>
+            ) : needsAccount ? (
+              // Gmail is connected to a BriefReady account, so signed-out visitors need one first.
+              <>
+                <a
+                  href={`/signup?next=${encodeURIComponent("/workspace")}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-action bg-action-soft px-3 py-1.5 text-[13px] font-semibold text-action hover:bg-action-soft"
+                >
+                  Create account
+                </a>
+                <a
+                  href={`/signin?next=${encodeURIComponent("/workspace")}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-sunk"
+                >
+                  Sign in
+                </a>
+              </>
             ) : gmailStatus.configured ? (
               <a
                 href="/api/auth/google"
