@@ -2,12 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
 import { validateEmailList } from "@/lib/email/generator";
+import { buildMimeMessage, stripHeaderBreaks } from "@/lib/email/headers";
+import { guardJsonRequest } from "@/lib/security/guard";
 
 const SendEmailSchema = z.object({
-  recipient: z.string().trim().min(3),
-  cc: z.string().trim().optional().default(""),
-  bcc: z.string().trim().optional().default(""),
-  subject: z.string().trim().min(1).max(300),
+  recipient: z.string().trim().min(3).max(2000),
+  cc: z.string().trim().max(2000).optional().default(""),
+  bcc: z.string().trim().max(2000).optional().default(""),
+  // Line breaks in a subject would start new mail headers, so they're flattened.
+  subject: z.string().transform(stripHeaderBreaks).pipe(z.string().min(1).max(300)),
   body: z.string().trim().min(1).max(20000),
   confirmedByUser: z.literal(true, {
     error: "Explicit user confirmation is required before sending an email.",
@@ -21,34 +24,28 @@ const recentSends = new Map<
   { gmailMessageId: string; sentAt: string }
 >();
 
-function buildMimeMessage(params: {
-  to: string;
-  cc?: string;
-  bcc?: string;
-  subject: string;
-  body: string;
-}): string {
-  const lines = [
-    `To: ${params.to}`,
-    ...(params.cc ? [`Cc: ${params.cc}`] : []),
-    ...(params.bcc ? [`Bcc: ${params.bcc}`] : []),
-    `Subject: ${params.subject}`,
-    "Content-Type: text/plain; charset=utf-8",
-    "MIME-Version: 1.0",
-    "",
-    params.body,
-  ];
-  return Buffer.from(lines.join("\r\n"), "utf8").toString("base64url");
+const MAX_REMEMBERED_SENDS = 500;
+
+function rememberSend(key: string, value: { gmailMessageId: string; sentAt: string }) {
+  recentSends.set(key, value);
+  while (recentSends.size > MAX_REMEMBERED_SENDS) {
+    const oldest = recentSends.keys().next().value;
+    if (oldest === undefined) break;
+    recentSends.delete(oldest);
+  }
 }
 
 export async function POST(request: NextRequest) {
-  let rawBody: unknown;
+  const guard = await guardJsonRequest(request, { scope: "email", maxBytes: 64 * 1024 });
+  if (!guard.ok) return guard.response;
   try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    return await sendEmail(request, guard.body);
+  } finally {
+    await guard.release();
   }
+}
 
+async function sendEmail(request: NextRequest, rawBody: unknown) {
   const parsed = SendEmailSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
@@ -65,7 +62,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: toCheck.invalidEmail
-          ? `Invalid recipient email address: ${toCheck.invalidEmail}`
+          ? `Invalid recipient email address: ${stripHeaderBreaks(toCheck.invalidEmail ?? "")}`
           : "At least one valid recipient email is required.",
       },
       { status: 400 }
@@ -75,7 +72,7 @@ export async function POST(request: NextRequest) {
   const ccCheck = validateEmailList(cc);
   if (!ccCheck.valid) {
     return NextResponse.json(
-      { error: `Invalid CC email address: ${ccCheck.invalidEmail}` },
+      { error: `Invalid CC email address: ${stripHeaderBreaks(ccCheck.invalidEmail ?? "")}` },
       { status: 400 }
     );
   }
@@ -83,7 +80,7 @@ export async function POST(request: NextRequest) {
   const bccCheck = validateEmailList(bcc);
   if (!bccCheck.valid) {
     return NextResponse.json(
-      { error: `Invalid BCC email address: ${bccCheck.invalidEmail}` },
+      { error: `Invalid BCC email address: ${stripHeaderBreaks(bccCheck.invalidEmail ?? "")}` },
       { status: 400 }
     );
   }
@@ -221,7 +218,7 @@ export async function POST(request: NextRequest) {
   const gmailMessageId = String(gmailData.id ?? "");
   const sentAt = new Date().toISOString();
 
-  recentSends.set(idempotencyKey, { gmailMessageId, sentAt });
+  rememberSend(idempotencyKey, { gmailMessageId, sentAt });
 
   const response = NextResponse.json({
     gmailMessageId,

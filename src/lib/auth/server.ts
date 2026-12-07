@@ -4,6 +4,7 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { nextCookies } from "better-auth/next-js";
 import { ensureIndexes, getDb, getMongoClient, isDatabaseEnabled } from "@/lib/db/client";
 import { deleteAllUserData } from "@/lib/db/projects";
+import { deliverAccountLink, isEmailVerificationRequired } from "@/lib/email/system-mailer";
 import { AUTH_BASE_PATH } from "./constants";
 
 const DAY = 60 * 60 * 24;
@@ -25,9 +26,20 @@ function createAuth() {
       enabled: true,
       minPasswordLength: 10,
       maxPasswordLength: 128,
-      autoSignIn: true,
+      // With verification on, sign-up doesn't sign in and gives the same answer for new and
+      // existing emails, so the form can't be used to discover who has an account.
+      autoSignIn: !isEmailVerificationRequired(),
+      requireEmailVerification: isEmailVerificationRequired(),
+      resetPasswordTokenExpiresIn: 60 * 60,
       async sendResetPassword({ user, url }) {
-        console.info(`[BriefReady] Password reset link for ${user.email}: ${url}`);
+        await deliverAccountLink("reset", user.email, url);
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: isEmailVerificationRequired(),
+      autoSignInAfterVerification: true,
+      async sendVerificationEmail({ user, url }) {
+        await deliverAccountLink("verify", user.email, url);
       },
     },
     ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
@@ -62,6 +74,8 @@ function createAuth() {
         "/sign-up/email": { window: 60, max: 5 },
         "/change-password": { window: 60, max: 5 },
         "/delete-user": { window: 60, max: 5 },
+        "/request-password-reset": { window: 60, max: 3 },
+        "/send-verification-email": { window: 60, max: 3 },
       },
     },
     advanced: {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { authClient, authErrorMessage } from "@/lib/auth/client";
@@ -27,7 +27,6 @@ const COPY: Record<Mode, { title: string; intro: string; submit: string; busy: s
 };
 
 export function AuthForm({ mode }: { mode: Mode }) {
-  const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const account = useAccount();
@@ -38,6 +37,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const copy = COPY[mode];
   const otherHref = `${mode === "signin" ? "/signup" : "/signin"}${next !== "/workspace" ? `?next=${encodeURIComponent(next)}` : ""}`;
@@ -105,13 +105,31 @@ export function AuthForm({ mode }: { mode: Mode }) {
       setError(authErrorMessage(result.error));
       return;
     }
+    if (mode === "signup" && !result.data?.token) {
+      // Email verification is on: no session until the link in the email is opened.
+      setBusy(false);
+      setNotice("Check your inbox for a link to confirm your email, then sign in.");
+      return;
+    }
     await refreshAccount();
-    router.replace(next);
+    try {
+      // The workspace opens the most recent project after a fresh sign-in.
+      window.sessionStorage.setItem("briefready_open_recent", "1");
+    } catch {
+      // Storage blocked: the workspace opens as usual.
+    }
+    // A full navigation so the account pages don't linger in the page tree.
+    window.location.assign(next);
   };
 
   const onGoogleSignIn = async () => {
     setError(null);
     setBusy(true);
+    try {
+      window.sessionStorage.setItem("briefready_open_recent", "1");
+    } catch {
+      // Storage blocked: the workspace opens as usual.
+    }
     const result = await authClient.signIn.social({
       provider: "google",
       callbackURL: next,
@@ -226,6 +244,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
           )}
         </div>
 
+        {notice && (
+          <p role="status" className="text-[14px] font-medium text-confirmed">
+            {notice}
+          </p>
+        )}
         {error && (
           <p role="alert" className="rounded-[var(--radius-control)] border border-missing/40 bg-missing-fill/40 px-3 py-2 text-[14px] font-medium text-missing">
             {error}

@@ -5,7 +5,7 @@ import {
   EmailTemplateType,
 } from "@/types/analysis";
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@<>,;"()[\]\\]{1,64}@[^\s@<>,;"()[\]\\]+\.[^\s@<>,;"()[\]\\]+$/;
 
 export function validateEmailList(raw: string): {
   valid: boolean;
@@ -21,7 +21,7 @@ export function validateEmailList(raw: string): {
     .filter(Boolean);
 
   for (const email of parts) {
-    if (!EMAIL_REGEX.test(email)) {
+    if (email.length > 254 || !EMAIL_REGEX.test(email)) {
       return { valid: false, emails: [], invalidEmail: email };
     }
   }

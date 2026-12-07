@@ -16,7 +16,9 @@ export function authErrorMessage(error: { message?: string; code?: string; statu
       return "Email or password is incorrect.";
     case "USER_ALREADY_EXISTS":
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-      return "An account with this email already exists. Sign in instead.";
+      return "We couldn't create an account with that email. If you already have one, sign in or reset your password.";
+    case "EMAIL_NOT_VERIFIED":
+      return "Confirm your email first: open the link we sent you, then sign in.";
     case "PASSWORD_TOO_SHORT":
       return "Use at least 10 characters for the password.";
     case "PASSWORD_TOO_LONG":

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateGroundedEmailDraft } from "@/lib/email/generator";
+import { guardJsonRequest } from "@/lib/security/guard";
 import { AnalysisResult, EditableProjectBrief } from "@/types/analysis";
 
 const DraftRequestSchema = z.object({
@@ -20,8 +21,10 @@ const DraftRequestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const guard = await guardJsonRequest(request, { scope: "draft", maxBytes: 512 * 1024 });
+  if (!guard.ok) return guard.response;
   try {
-    const body = await request.json();
+    const body = guard.body;
     const parsed = DraftRequestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -44,5 +47,7 @@ export async function POST(request: NextRequest) {
       { error: "Failed to generate email draft." },
       { status: 500 }
     );
+  } finally {
+    await guard.release();
   }
 }
