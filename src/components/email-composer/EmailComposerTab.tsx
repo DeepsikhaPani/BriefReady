@@ -65,7 +65,8 @@ export function EmailComposerTab({
     enabled: boolean;
     connected: boolean;
     configured: boolean;
-  }>({ enabled: false, connected: false, configured: false });
+    signedIn: boolean;
+  }>({ enabled: false, connected: false, configured: false, signedIn: false });
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [sendHistory, setSendHistory] = useState<SentEmailRecord[]>([]);
@@ -79,6 +80,7 @@ export function EmailComposerTab({
           enabled: Boolean(d.enabled),
           connected: Boolean(d.connected),
           configured: Boolean(d.configured),
+          signedIn: Boolean(d.signedIn),
         })
       )
       .catch(() => {});
@@ -265,6 +267,14 @@ export function EmailComposerTab({
                   Disconnect
                 </button>
               </>
+            ) : gmailStatus.configured && !gmailStatus.signedIn ? (
+              // Gmail is connected to a BriefReady account, so signed-out visitors sign in first.
+              <a
+                href={`/signin?next=${encodeURIComponent("/workspace")}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-sunk"
+              >
+                Sign in to send with Gmail
+              </a>
             ) : gmailStatus.configured ? (
               <a
                 href="/api/auth/google"
@@ -445,7 +455,7 @@ export function EmailComposerTab({
             </button>
           </div>
 
-          {gmailStatus.enabled && (
+          {gmailStatus.enabled && gmailStatus.signedIn && (
             <button
               type="button"
               onClick={handleOpenSendConfirm}

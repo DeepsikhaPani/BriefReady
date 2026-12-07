@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { encryptSecret } from "@/lib/security/crypto";
+import { getSessionUser } from "@/lib/auth/server";
 import { gmailRedirectUri, isGmailSendEnabled } from "@/lib/email/gmail-config";
+import { GMAIL_SESSION_COOKIE, GMAIL_STATE_COOKIE, isValidGmailState, sealGmailSession } from "@/lib/email/gmail-session";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const state = searchParams.get("state");
-  const savedState = request.cookies.get("br_oauth_state")?.value;
+  const savedState = request.cookies.get(GMAIL_STATE_COOKIE)?.value;
 
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
@@ -15,7 +16,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${baseUrl}/workspace?gmail=not_configured`);
   }
 
-  if (!code || !state || !savedState || state !== savedState) {
+  // The connection belongs to the account that started it.
+  const user = await getSessionUser(request.headers);
+  if (!user) {
+    return NextResponse.redirect(`${baseUrl}/signin?next=${encodeURIComponent("/workspace")}`);
+  }
+
+  if (!code || !isValidGmailState(savedState, state, user.id)) {
     return NextResponse.redirect(`${baseUrl}/workspace?gmail=error_state`);
   }
 
@@ -45,16 +52,15 @@ export async function GET(request: NextRequest) {
     }
 
     const tokenData = await tokenRes.json();
-    const sessionPayload = JSON.stringify({
+    const encrypted = sealGmailSession({
+      userId: user.id,
       accessToken: tokenData.access_token,
       refreshToken: tokenData.refresh_token ?? null,
       expiresAt: Date.now() + (Number(tokenData.expires_in) || 3600) * 1000,
     });
-
-    const encrypted = encryptSecret(sessionPayload);
     const response = NextResponse.redirect(`${baseUrl}/workspace?gmail=connected`);
-    response.cookies.delete("br_oauth_state");
-    response.cookies.set("br_gmail_session", encrypted, {
+    response.cookies.delete(GMAIL_STATE_COOKIE);
+    response.cookies.set(GMAIL_SESSION_COOKIE, encrypted, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",

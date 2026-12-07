@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
+import { getSessionUser } from "@/lib/auth/server";
 import { validateEmailList } from "@/lib/email/generator";
 import { buildMimeMessage, stripHeaderBreaks } from "@/lib/email/headers";
 import { guardJsonRequest } from "@/lib/security/guard";
 import { isGmailSendEnabled } from "@/lib/email/gmail-config";
+import { GMAIL_SESSION_COOKIE, openGmailSession, sealGmailSession, type GmailSession } from "@/lib/email/gmail-session";
 
 const SendEmailSchema = z.object({
   recipient: z.string().trim().min(3).max(2000),
@@ -50,6 +51,12 @@ export async function POST(request: NextRequest) {
 }
 
 async function sendEmail(request: NextRequest, rawBody: unknown) {
+  // Gmail sending needs a BriefReady account; the Gmail connection belongs to it.
+  const user = await getSessionUser(request.headers);
+  if (!user) {
+    return NextResponse.json({ error: "Sign in to send email through Gmail." }, { status: 401 });
+  }
+
   const parsed = SendEmailSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
@@ -90,7 +97,9 @@ async function sendEmail(request: NextRequest, rawBody: unknown) {
   }
 
   // Prevent accidental duplicate sends
-  const existing = recentSends.get(idempotencyKey);
+  // Keyed per account, so one account can never see another's send result.
+  const sendKey = `${user.id}:${idempotencyKey}`;
+  const existing = recentSends.get(sendKey);
   if (existing) {
     return NextResponse.json(
       {
@@ -103,35 +112,10 @@ async function sendEmail(request: NextRequest, rawBody: unknown) {
     );
   }
 
-  const encryptedCookie = request.cookies.get("br_gmail_session")?.value;
-  if (!encryptedCookie) {
+  let session: GmailSession | null = openGmailSession(request.cookies.get(GMAIL_SESSION_COOKIE)?.value, user.id);
+  if (!session) {
     return NextResponse.json(
-      {
-        error:
-          "Gmail is not connected. Please connect your Gmail account before sending.",
-      },
-      { status: 401 }
-    );
-  }
-
-  const decrypted = decryptSecret(encryptedCookie);
-  if (!decrypted) {
-    return NextResponse.json(
-      { error: "Gmail session is invalid or expired. Please reconnect Gmail." },
-      { status: 401 }
-    );
-  }
-
-  let session: {
-    accessToken: string;
-    refreshToken: string | null;
-    expiresAt: number;
-  };
-  try {
-    session = JSON.parse(decrypted);
-  } catch {
-    return NextResponse.json(
-      { error: "Corrupted Gmail session. Please reconnect Gmail." },
+      { error: "Gmail is not connected to this account. Connect Gmail before sending." },
       { status: 401 }
     );
   }
@@ -164,11 +148,12 @@ async function sendEmail(request: NextRequest, rawBody: unknown) {
       }
       const refreshed = await refreshRes.json();
       session = {
+        userId: user.id,
         accessToken: refreshed.access_token,
         refreshToken: session.refreshToken,
         expiresAt: Date.now() + (Number(refreshed.expires_in) || 3600) * 1000,
       };
-      updatedCookieValue = encryptSecret(JSON.stringify(session));
+      updatedCookieValue = sealGmailSession(session);
     }
   }
 
@@ -222,7 +207,7 @@ async function sendEmail(request: NextRequest, rawBody: unknown) {
   const gmailMessageId = String(gmailData.id ?? "");
   const sentAt = new Date().toISOString();
 
-  rememberSend(idempotencyKey, { gmailMessageId, sentAt });
+  rememberSend(sendKey, { gmailMessageId, sentAt });
 
   const response = NextResponse.json({
     gmailMessageId,
@@ -231,7 +216,7 @@ async function sendEmail(request: NextRequest, rawBody: unknown) {
   });
 
   if (updatedCookieValue) {
-    response.cookies.set("br_gmail_session", updatedCookieValue, {
+    response.cookies.set(GMAIL_SESSION_COOKIE, updatedCookieValue, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
