@@ -169,8 +169,6 @@ export default function WorkspacePage() {
         setProjects(loadedProjects);
         const id = loaded.activeProjectId ?? loadedProjects[0].id;
         setActiveProjectId(id);
-        const first = loadedProjects.find((p) => p.id === id) ?? loadedProjects[0];
-        if (first?.analysis) setSection("summary");
       } else {
         const fresh = createEmptyProject();
         setProjects([fresh]);
@@ -409,14 +407,25 @@ export default function WorkspacePage() {
   };
 
   const activeAttention = clientAttentionCount(activeProject);
+  const latestRequestTextRef = useRef(activeProject.requestText);
+  useEffect(() => {
+    latestRequestTextRef.current = activeProject.requestText;
+  }, [activeProject.requestText]);
 
   const openQuestions = (ids: string[]) => {
     setHighlightQuestionIds(ids);
     go("questions");
   };
 
-  const handleAnalyze = async () => {
+  const handleAnalyze = async (overrideRequestText?: string) => {
     if (isLoading) return;
+    const textToAnalyze = (overrideRequestText ?? latestRequestTextRef.current ?? "").trim();
+    if (!textToAnalyze) {
+      setError("Please describe your project on the Request page before analyzing.");
+      setSection("request");
+      return;
+    }
+
     setError(null);
     setIsLoading(true);
 
@@ -427,7 +436,7 @@ export default function WorkspacePage() {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestText: activeProject.requestText }),
+        body: JSON.stringify({ requestText: textToAnalyze }),
         signal: controller.signal,
       });
 
@@ -545,7 +554,7 @@ export default function WorkspacePage() {
     );
   };
 
-  const applyAssistantAction = (action: AssistantAction): string => {
+  const applyAssistantAction = async (action: AssistantAction): Promise<string> => {
     switch (action.type) {
       case "answer_question":
         updateActiveProject((p) => answerQuestion(p, action.questionId, action.answer, "ai_assistant"));
@@ -564,6 +573,39 @@ export default function WorkspacePage() {
       case "open_section":
         go(action.section);
         return `Opened ${SECTION_LABELS[action.section]}`;
+      case "set_request": {
+        const incoming = action.text.trim();
+        const prev = latestRequestTextRef.current.trim();
+        const isDefaultSample = prev === SAMPLE_BAKERY_REQUEST.trim();
+        let nextText = incoming;
+        if (action.mode === "append" && prev && !isDefaultSample) {
+          nextText = prev.toLowerCase().includes(incoming.toLowerCase())
+            ? prev
+            : `${prev}\n${incoming}`;
+        }
+        latestRequestTextRef.current = nextText;
+        updateActiveProject((p) => ({
+          ...p,
+          requestText: nextText,
+          // Clear stale analysis if replacing the whole request so Summary never shows an old project.
+          ...(action.mode === "replace" || isDefaultSample ? { analysis: null } : {}),
+        }));
+        setError(null);
+        setSection("request");
+        showFeedback("success", "Request updated on the Request page.");
+        return "Request updated";
+      }
+      case "analyze_request": {
+        if (isLoading) return "Analysis already in progress";
+        if (!latestRequestTextRef.current.trim()) {
+          setError("Please describe your project on the Request page before analyzing.");
+          setSection("request");
+          return "Request is empty";
+        }
+        setSection("request");
+        await handleAnalyze(latestRequestTextRef.current);
+        return "Analysis triggered";
+      }
     }
   };
 
@@ -852,13 +894,20 @@ export default function WorkspacePage() {
                 )}
                 <RequestInput
                   value={activeProject.requestText}
-                  onChange={(val) => updateActiveProject((p) => ({ ...p, requestText: val }))}
-                  onAnalyze={handleAnalyze}
+                  onChange={(val) => {
+                    latestRequestTextRef.current = val;
+                    updateActiveProject((p) => ({ ...p, requestText: val }));
+                  }}
+                  onAnalyze={() => void handleAnalyze()}
                   onLoadSample={() => {
+                    latestRequestTextRef.current = SAMPLE_BAKERY_REQUEST;
                     updateActiveProject((p) => ({ ...p, requestText: SAMPLE_BAKERY_REQUEST }));
                     setError(null);
                   }}
-                  onClear={() => updateActiveProject((p) => ({ ...p, requestText: "" }))}
+                  onClear={() => {
+                    latestRequestTextRef.current = "";
+                    updateActiveProject((p) => ({ ...p, requestText: "" }));
+                  }}
                   isLoading={isLoading}
                   error={error}
                 />
@@ -1152,6 +1201,8 @@ export default function WorkspacePage() {
         analysis={analysis}
         onApply={applyAssistantAction}
         onHistoryChange={(history) => updateActiveProject((p) => ({ ...p, voiceHistory: history }))}
+        isAnalyzing={isLoading}
+        analysisError={error}
         raised
       />
 

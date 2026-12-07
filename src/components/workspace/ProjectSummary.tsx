@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 import type { AnalysisResult, KeyFact, NextAction, NextActionKind } from "@/types/analysis";
 import type { QuestionStateRecord } from "@/types/project";
 import { Meter, StatusDot, type WorkspaceSection } from "./parts";
+import { RequirementsPieChart } from "./RequirementsPieChart";
 
 interface ProjectSummaryProps {
   analysis: AnalysisResult;
@@ -148,6 +149,12 @@ export function ProjectSummary({
         </ul>
       </section>
 
+      {/* Interactive Requirements Analysis Donut Chart */}
+      <RequirementsPieChart
+        analysis={analysis}
+        onSelectCategory={(category) => onOpenRequirements(category)}
+      />
+
       {/* The work: what the freelancer should do, in order */}
       <section aria-labelledby="next-title">
         <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -232,6 +239,334 @@ export function ProjectSummary({
           )}
         </section>
       </div>
+
+      {/* Detailed Missing & Unclear Breakdown */}
+      {(analysis.missingInformation.length > 0 ||
+        analysis.requirements.some((r) => r.status === "unclear") ||
+        analysis.ambiguities.length > 0) && (
+        <section aria-labelledby="gaps-detail-title" className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="gaps-detail-title" className="text-[18px] font-semibold text-ink">
+              Detailed Missing &amp; Unclear Information
+            </h2>
+            <span className="text-[13px] text-graphite">
+              {analysis.missingInformation.length} missing ·{" "}
+              {analysis.requirements.filter((r) => r.status === "unclear").length} unclear
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {analysis.missingInformation.map((item) => {
+              const matchingQ = questions.find(
+                (q) =>
+                  q.question.toLowerCase() === item.question.toLowerCase() ||
+                  q.impactArea.toLowerCase().includes(item.field.toLowerCase())
+              );
+              const examples =
+                item.examples && item.examples.length > 0
+                  ? item.examples
+                  : matchingQ?.answerOptions ?? [];
+              const followUpQuestions =
+                item.questions && item.questions.length > 0
+                  ? item.questions
+                  : [item.question];
+
+              return (
+                <article
+                  key={item.id}
+                  className="rounded-[var(--radius-panel)] border border-rule bg-surface p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <StatusDot status="missing" />
+                      <h3 className="text-[15px] font-semibold text-ink">{item.field}</h3>
+                    </div>
+                    <span className="rounded-full bg-missing-wash px-2.5 py-0.5 text-[12px] font-semibold capitalize text-missing">
+                      {item.priority} priority · Missing
+                    </span>
+                  </div>
+
+                  <dl className="mt-3 space-y-2 text-[14px] leading-relaxed">
+                    {item.evidence && (
+                      <div>
+                        <dt className="inline font-semibold text-ink">Evidence: </dt>
+                        <dd className="inline font-serif-display text-graphite">
+                          &ldquo;{item.evidence}&rdquo;
+                        </dd>
+                      </div>
+                    )}
+                    {item.whyUnclear && (
+                      <div>
+                        <dt className="inline font-semibold text-ink">Why it is unclear: </dt>
+                        <dd className="inline text-graphite">{item.whyUnclear}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt className="inline font-semibold text-ink">Why it matters: </dt>
+                      <dd className="inline text-graphite">
+                        {item.reason}
+                        {item.impact ? ` ${item.impact}` : ""}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold text-ink">
+                        Clarification {followUpQuestions.length > 1 ? "questions" : "question"}:
+                      </dt>
+                      <dd className="mt-1">
+                        {followUpQuestions.length === 1 ? (
+                          <span className="text-ink">{followUpQuestions[0]}</span>
+                        ) : (
+                          <ol className="list-decimal space-y-1 pl-5 text-ink">
+                            {followUpQuestions.map((qText, idx) => (
+                              <li key={idx}>{qText}</li>
+                            ))}
+                          </ol>
+                        )}
+                      </dd>
+                    </div>
+                    {examples.length > 0 && (
+                      <div>
+                        <dt className="inline font-semibold text-ink">Possible scenarios: </dt>
+                        <dd className="inline text-graphite">{examples.join(" · ")}</dd>
+                      </div>
+                    )}
+                    {item.riskIfUnresolved && (
+                      <div>
+                        <dt className="inline font-semibold text-missing">Potential risk: </dt>
+                        <dd className="inline text-graphite">{item.riskIfUnresolved}</dd>
+                      </div>
+                    )}
+                  </dl>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        matchingQ ? onOpenQuestions([matchingQ.id]) : onNavigate("questions")
+                      }
+                    >
+                      Answer in Questions
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+
+            {analysis.requirements
+              .filter((r) => r.status === "unclear")
+              .map((req) => {
+                const matchingAmb = analysis.ambiguities.find(
+                  (a) =>
+                    req.evidence &&
+                    a.phrase &&
+                    req.evidence.toLowerCase().includes(a.phrase.toLowerCase())
+                );
+                const matchingQ = questions.find((q) =>
+                  q.relatedRequirementIds?.includes(req.id)
+                );
+                const examples =
+                  matchingAmb?.examples && matchingAmb.examples.length > 0
+                    ? matchingAmb.examples
+                    : matchingQ?.answerOptions ?? [];
+                const unclearQuestions =
+                  matchingAmb?.questions && matchingAmb.questions.length > 0
+                    ? matchingAmb.questions
+                    : matchingQ?.question || matchingAmb?.question
+                    ? [matchingQ?.question ?? matchingAmb?.question ?? ""]
+                    : [];
+
+                return (
+                  <article
+                    key={req.id}
+                    className="rounded-[var(--radius-panel)] border border-rule bg-surface p-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <StatusDot status="unclear" />
+                        <h3 className="text-[15px] font-semibold text-ink">
+                          {req.title}
+                        </h3>
+                        <span className="text-[13px] text-graphite">({req.category})</span>
+                      </div>
+                      <span className="rounded-full bg-unclear-wash px-2.5 py-0.5 text-[12px] font-semibold capitalize text-unclear">
+                        {req.priority} priority · Unclear
+                      </span>
+                    </div>
+
+                    <dl className="mt-3 space-y-2 text-[14px] leading-relaxed">
+                      <div>
+                        <dt className="inline font-semibold text-ink">What is stated: </dt>
+                        <dd className="inline text-graphite">
+                          {req.description}
+                          {req.evidence ? ` ("${req.evidence}")` : ""}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-semibold text-ink">What is unclear &amp; why it matters: </dt>
+                        <dd className="inline text-graphite">
+                          {req.reason || matchingAmb?.issue || "Needs concrete criteria before quoting or building."}
+                        </dd>
+                      </div>
+                      {unclearQuestions.length > 0 && (
+                        <div>
+                          <dt className="font-semibold text-ink">
+                            Clarification {unclearQuestions.length > 1 ? "questions" : "question"}:
+                          </dt>
+                          <dd className="mt-1">
+                            {unclearQuestions.length === 1 ? (
+                              <span className="text-ink">{unclearQuestions[0]}</span>
+                            ) : (
+                              <ol className="list-decimal space-y-1 pl-5 text-ink">
+                                {unclearQuestions.map((qText, idx) => (
+                                  <li key={idx}>{qText}</li>
+                                ))}
+                              </ol>
+                            )}
+                          </dd>
+                        </div>
+                      )}
+                      {examples.length > 0 && (
+                        <div>
+                          <dt className="inline font-semibold text-ink">Possible scenarios: </dt>
+                          <dd className="inline text-graphite">{examples.join(" · ")}</dd>
+                        </div>
+                      )}
+                      {matchingAmb?.riskIfUnresolved && (
+                        <div>
+                          <dt className="inline font-semibold text-missing">Potential risk: </dt>
+                          <dd className="inline text-graphite">{matchingAmb.riskIfUnresolved}</dd>
+                        </div>
+                      )}
+                    </dl>
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => onOpenRequirements("unclear")}
+                      >
+                        Inspect in Requirements
+                      </Button>
+                      {matchingQ && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => onOpenQuestions([matchingQ.id])}
+                        >
+                          Answer in Questions
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            {analysis.ambiguities
+              .filter(
+                (amb) =>
+                  !analysis.requirements.some(
+                    (r) =>
+                      r.status === "unclear" &&
+                      r.evidence &&
+                      amb.phrase &&
+                      r.evidence.toLowerCase().includes(amb.phrase.toLowerCase())
+                  )
+              )
+              .map((amb) => {
+                const matchingQ = questions.find(
+                  (q) =>
+                    q.question.toLowerCase() === amb.question.toLowerCase() ||
+                    (amb.phrase &&
+                      q.question.toLowerCase().includes(amb.phrase.toLowerCase()))
+                );
+                const ambQuestions =
+                  amb.questions && amb.questions.length > 0
+                    ? amb.questions
+                    : [amb.question];
+                const examples =
+                  amb.examples && amb.examples.length > 0
+                    ? amb.examples
+                    : matchingQ?.answerOptions ?? [];
+
+                return (
+                  <article
+                    key={amb.id}
+                    className="rounded-[var(--radius-panel)] border border-rule bg-surface p-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <StatusDot status="unclear" />
+                        <h3 className="text-[15px] font-semibold text-ink">
+                          Ambiguous phrase: &ldquo;{amb.phrase}&rdquo;
+                        </h3>
+                      </div>
+                      <span className="rounded-full bg-unclear-wash px-2.5 py-0.5 text-[12px] font-semibold capitalize text-unclear">
+                        {amb.priority} priority · Ambiguity
+                      </span>
+                    </div>
+
+                    <dl className="mt-3 space-y-2 text-[14px] leading-relaxed">
+                      <div>
+                        <dt className="inline font-semibold text-ink">Evidence: </dt>
+                        <dd className="inline font-serif-display text-graphite">
+                          &ldquo;{amb.phrase}&rdquo;
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-semibold text-ink">Why it is unclear: </dt>
+                        <dd className="inline text-graphite">{amb.issue}</dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-semibold text-ink">Decision needed: </dt>
+                        <dd className="inline text-graphite">{amb.clarification}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-ink">
+                          Clarification {ambQuestions.length > 1 ? "questions" : "question"}:
+                        </dt>
+                        <dd className="mt-1">
+                          {ambQuestions.length === 1 ? (
+                            <span className="text-ink">{ambQuestions[0]}</span>
+                          ) : (
+                            <ol className="list-decimal space-y-1 pl-5 text-ink">
+                              {ambQuestions.map((qText, idx) => (
+                                <li key={idx}>{qText}</li>
+                              ))}
+                            </ol>
+                          )}
+                        </dd>
+                      </div>
+                      {examples.length > 0 && (
+                        <div>
+                          <dt className="inline font-semibold text-ink">Possible scenarios: </dt>
+                          <dd className="inline text-graphite">{examples.join(" · ")}</dd>
+                        </div>
+                      )}
+                      {amb.riskIfUnresolved && (
+                        <div>
+                          <dt className="inline font-semibold text-missing">Potential risk: </dt>
+                          <dd className="inline text-graphite">{amb.riskIfUnresolved}</dd>
+                        </div>
+                      )}
+                    </dl>
+
+                    {matchingQ && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => onOpenQuestions([matchingQ.id])}
+                        >
+                          Answer in Questions
+                        </Button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

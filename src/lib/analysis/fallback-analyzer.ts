@@ -323,6 +323,10 @@ export function runFallbackAnalysis(
         issue: pattern.issue,
         clarification: pattern.clarification,
         question: pattern.question,
+        questions: [pattern.question],
+        examples: [pattern.clarification],
+        riskIfUnresolved:
+          "Unaligned expectations may cause rework or scope disputes during review.",
         priority: pattern.priority,
       });
 
@@ -358,50 +362,158 @@ export function runFallbackAnalysis(
   }
 
   // 9. Identify Missing Information (never invent requirements!)
-  if (!confirmedTimeline) {
+  const pushMissing = (
+    item: Omit<RawAIAnalysisResponse["missing_information"][number], "id">
+  ) => {
     missingInfo.push({
       id: `missing-${missingInfo.length + 1}`,
+      ...item,
+    });
+  };
+
+  if (!confirmedTimeline) {
+    pushMissing({
       field: "Exact deadline & milestones",
+      evidence: null,
+      whyUnclear: "No target launch date or milestone schedule is stated in the request.",
       reason:
         "Without a concrete target date, it is impossible to plan sprint capacity or confirm feasibility.",
+      impact: "Prevents accurate scheduling and resource allocation.",
       question:
         "What is your target launch date, and are there interim milestones (e.g., design approval) we should hit?",
+      questions: [
+        "What is your target launch date?",
+        "Are there interim milestones (e.g., design approval or beta testing) we should hit?",
+      ],
+      examples: ["Launch within 6 weeks", "Phased MVP in 4 weeks, full release in 8 weeks"],
+      riskIfUnresolved: "Unrealistic delivery expectations or missed business deadlines.",
       priority: "high",
     });
   }
 
   if (/\bmenu\s+page\b/i.test(lower)) {
-    missingInfo.push({
-      id: `missing-${missingInfo.length + 1}`,
+    pushMissing({
       field: "Menu page structure & details",
+      evidence: findExactEvidenceSubstring(requestText, "menu page"),
+      whyUnclear: "Menu layout, item metadata, and update workflow are not specified.",
       reason:
         "Menu complexity varies widely depending on whether prices, categories, dietary tags, or item descriptions are needed.",
+      impact: "Changes frontend layout and CMS data modeling.",
       question:
         "Should the menu page display prices, product categories, descriptions, and dietary/allergen tags?",
+      questions: [
+        "Should the menu page display prices, categories, descriptions, and dietary/allergen tags?",
+        "Will you need to update menu items yourself through an admin interface?",
+      ],
+      examples: ["Categorized list with prices and dietary icons", "Static PDF or simple text menu"],
+      riskIfUnresolved: "Rework to menu templates and data structure after initial build.",
       priority: "high",
     });
   }
 
   if (/\bcontact\s+(?:us\s+)?(?:through\s+a\s+)?form|contact\s+form\b/i.test(lower)) {
-    missingInfo.push({
-      id: `missing-${missingInfo.length + 1}`,
+    pushMissing({
       field: "Contact form behaviour & notifications",
+      evidence: findExactEvidenceSubstring(requestText, "contact form"),
+      whyUnclear: "Form fields, submission destination, and spam protection are unspecified.",
       reason:
         "Form submissions require a destination (email notifications, database storage, or spam protection) to be functional.",
+      impact: "Affects backend email integration and admin storage requirements.",
       question:
         "Where should contact form submissions be sent, and do you need automated email notifications or spam protection?",
+      questions: [
+        "What fields should the contact form collect?",
+        "Where should submissions be sent, and do you need auto-reply emails or spam protection?",
+      ],
+      examples: ["Name, email, message sent to info@company.com with reCAPTCHA", "Stored in admin dashboard + email alert"],
+      riskIfUnresolved: "Missed customer inquiries or spam flooding after launch.",
       priority: "medium",
     });
   }
 
+  if (/\b(?:dashboard|analytics|reports?)\b/i.test(lower)) {
+    pushMissing({
+      field: "Dashboard metrics, data sources & roles",
+      evidence:
+        findExactEvidenceSubstring(requestText, "dashboard") ??
+        findExactEvidenceSubstring(requestText, "analytics"),
+      whyUnclear: "Specific charts, KPIs, date filters, and role-based views are not defined.",
+      reason:
+        "Dashboard complexity depends heavily on data aggregations, real-time vs cached updates, and export needs.",
+      impact: "Significantly impacts database queries, charting libraries, and backend APIs.",
+      question:
+        "Which specific metrics, charts, and filters should appear on the dashboard, and who can view them?",
+      questions: [
+        "What key metrics or charts must be displayed on the dashboard?",
+        "Do users need CSV/PDF export or custom date-range filtering?",
+      ],
+      examples: ["Daily/monthly summary cards with 2 charts and CSV export", "Real-time multi-tenant analytics"],
+      riskIfUnresolved: "Building wrong visualizations or missing critical reporting workflows.",
+      priority: "high",
+    });
+  }
+
+  if (/\b(?:auth(?:entication)?|login|sign\s*in|user\s+accounts?)\b/i.test(lower)) {
+    pushMissing({
+      field: "Authentication & user role permissions",
+      evidence:
+        findExactEvidenceSubstring(requestText, "authentication") ??
+        findExactEvidenceSubstring(requestText, "login"),
+      whyUnclear: "Login methods, password recovery, and user role permissions are not detailed.",
+      reason:
+        "Supporting social OAuth, SSO, MFA, or granular role permissions changes security architecture and effort.",
+      impact: "Affects auth provider choice, session handling, and access-control rules.",
+      question:
+        "Which sign-in methods (email/password, Google OAuth, SSO) and user roles are required?",
+      questions: [
+        "Should users sign in with email/password, social login (Google), or enterprise SSO?",
+        "What distinct user roles and permissions are needed?",
+      ],
+      examples: ["Email/password + Google OAuth with Admin and Member roles", "Simple single-role email login"],
+      riskIfUnresolved: "Security gaps or costly refactoring of access-control checks later.",
+      priority: "high",
+    });
+  }
+
+  if (/\b(?:stripe|billing|subscription|checkout|payment)\b/i.test(lower)) {
+    pushMissing({
+      field: "Payment & billing workflow details",
+      evidence:
+        findExactEvidenceSubstring(requestText, "billing") ??
+        findExactEvidenceSubstring(requestText, "checkout") ??
+        findExactEvidenceSubstring(requestText, "payment"),
+      whyUnclear: "Pricing tiers, currencies, trials, taxes, and refund/cancellation flows are not specified.",
+      reason:
+        "Payment integration scope varies widely between one-time checkout and recurring subscription lifecycle management.",
+      impact: "Drives webhook handling, invoice generation, and compliance requirements.",
+      question:
+        "What pricing plans, currencies, trials, or tax/invoice rules should the payment flow support?",
+      questions: [
+        "Are payments one-time, recurring subscriptions, or usage-based?",
+        "Do you need free trials, promo codes, automated invoices, or self-serve cancellation?",
+      ],
+      examples: ["Monthly/annual plans via Stripe Checkout with customer portal", "One-time card and Apple Pay checkout"],
+      riskIfUnresolved: "Blocked launch or billing/webhook edge-case bugs in production.",
+      priority: "high",
+    });
+  }
+
   if (pageMatches.length === 0) {
-    missingInfo.push({
-      id: `missing-${missingInfo.length + 1}`,
+    pushMissing({
       field: "Page count & site structure",
+      evidence: null,
+      whyUnclear: "Exact pages, screens, and navigation hierarchy are not listed.",
       reason:
         "The number of unique pages or screens is a primary driver of design and development effort.",
+      impact: "Directly determines UI design scope and routing structure.",
       question:
         "How many pages or screens are needed in total, and what should each one contain?",
+      questions: [
+        "Which specific pages or screens are required for v1?",
+        "How should top-level navigation and user flows connect these pages?",
+      ],
+      examples: ["5 pages: Home, Features, Pricing, About, Contact", "App shell with Dashboard, Settings, and Billing views"],
+      riskIfUnresolved: "Hidden pages discovered mid-project causing timeline overruns.",
       priority: "high",
     });
   }
@@ -411,13 +523,21 @@ export function runFallbackAnalysis(
       lower
     )
   ) {
-    missingInfo.push({
-      id: `missing-${missingInfo.length + 1}`,
+    pushMissing({
       field: "Hosting & deployment responsibility",
+      evidence: null,
+      whyUnclear: "No hosting platform, domain ownership, or deployment workflow is mentioned.",
       reason:
         "Unclear ownership of domain, hosting, and deployment can delay launch and create unexpected costs.",
+      impact: "Determines infrastructure setup, CI/CD, and ongoing operational costs.",
       question:
         "Do you already have a domain and hosting provider, or should we handle deployment and hosting setup?",
+      questions: [
+        "Do you already own a domain name and hosting account?",
+        "Who will manage ongoing hosting costs and production monitoring after launch?",
+      ],
+      examples: ["Deploy to client's Vercel + MongoDB Atlas accounts", "Developer sets up hosting under client billing"],
+      riskIfUnresolved: "Launch delays waiting for DNS, SSL, or cloud credentials.",
       priority: "medium",
     });
   }
@@ -427,35 +547,59 @@ export function runFallbackAnalysis(
       lower
     )
   ) {
-    missingInfo.push({
-      id: `missing-${missingInfo.length + 1}`,
+    pushMissing({
       field: "Written copy & remaining content",
+      evidence: null,
+      whyUnclear: "Content ownership for headings, descriptions, images, and legal pages is unstated.",
       reason:
         "Copywriting delays are one of the most common causes of project overruns if ownership is not agreed upfront.",
+      impact: "Can stall frontend completion and QA if placeholder text remains.",
       question:
         "Who will write and supply the website text copy (headings, descriptions, about text, and legal pages)?",
+      questions: [
+        "Will you provide all final text copy, logos, and images before development starts?",
+        "Do you need legal pages (Privacy Policy, Terms of Service) drafted or provided?",
+      ],
+      examples: ["Client supplies all copy and brand assets", "Developer uses approved copywriting add-on"],
+      riskIfUnresolved: "Delayed launch while waiting on missing text or visual assets.",
       priority: "high",
     });
   }
 
-  missingInfo.push({
-    id: `missing-${missingInfo.length + 1}`,
+  pushMissing({
     field: "Acceptance criteria",
+    evidence: null,
+    whyUnclear: "No measurable sign-off criteria, browser support, or QA expectations are stated.",
     reason:
       "Without agreed acceptance criteria, both parties may have different definitions of 'done' at handoff.",
+    impact: "Affects QA testing scope and final milestone approval.",
     question:
       "What specific criteria or sign-off checks will you use to confirm the project is ready for launch?",
+    questions: [
+      "Which browsers and devices must be tested before sign-off?",
+      "What key user flows must pass UAT for final approval?",
+    ],
+    examples: ["Passes mobile/desktop QA on Chrome/Safari plus core end-to-end flows", "Formal UAT checklist signed off before go-live"],
+    riskIfUnresolved: "Subjective disputes during final review and delayed sign-off.",
     priority: "medium",
   });
 
   if (!budgetMatch) {
-    missingInfo.push({
-      id: `missing-${missingInfo.length + 1}`,
+    pushMissing({
       field: "Budget range",
+      evidence: null,
+      whyUnclear: "No budget range or financial constraint is mentioned.",
       reason:
         "Knowing the target budget helps align technical choices and scope priorities before estimating.",
+      impact: "Guides build-vs-buy decisions and MVP scoping.",
       question:
         "Do you have an approximate budget range in mind for this initial version?",
+      questions: [
+        "What target budget range do you have for v1?",
+        "If scope exceeds budget, should we prioritize a smaller MVP phase first?",
+      ],
+      examples: ["$3,000 - $6,000 MVP", "$10,000+ full custom build"],
+      riskIfUnresolved: "Proposing an architecture that is misaligned with client budget.",
       priority: "low",
     });
   }

@@ -53,6 +53,9 @@ export interface AmbiguityItem {
   clarification: string;
   question: string;
   priority: PriorityLevel;
+  questions?: string[];
+  examples?: string[];
+  riskIfUnresolved?: string;
 }
 
 export interface MissingInfoItem {
@@ -61,6 +64,13 @@ export interface MissingInfoItem {
   reason: string;
   question: string;
   priority: PriorityLevel;
+  evidence?: string | null;
+  evidenceVerified?: boolean;
+  whyUnclear?: string;
+  impact?: string;
+  questions?: string[];
+  examples?: string[];
+  riskIfUnresolved?: string;
 }
 
 export interface ClarificationQuestion {

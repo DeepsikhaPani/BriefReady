@@ -11,7 +11,9 @@ export type AssistantAction =
   | { type: "answer_question"; questionId: string; answer: string }
   | { type: "record_decision"; text: string }
   | { type: "add_requirement"; title: string; description: string }
-  | { type: "open_section"; section: WorkspaceSection };
+  | { type: "open_section"; section: WorkspaceSection }
+  | { type: "set_request"; text: string; mode?: "replace" | "append" }
+  | { type: "analyze_request" };
 
 interface ChatTurn {
   id: string;
@@ -25,8 +27,10 @@ interface FloatingAssistantProps {
   project: WorkspaceProject;
   analysis: AnalysisResult | null;
   /** Applies an approved action and returns a short confirmation. */
-  onApply: (action: AssistantAction) => string;
+  onApply: (action: AssistantAction) => string | Promise<string>;
   onHistoryChange: (history: VoiceTurnEntry[]) => void;
+  isAnalyzing?: boolean;
+  analysisError?: string | null;
   /** Lifts the button above the mobile tab bar. */
   raised?: boolean;
 }
@@ -61,7 +65,11 @@ const STARTERS_WITH_ANALYSIS = [
   "What are the biggest risks?",
   "The client said the budget is $4,000",
 ];
-const STARTERS_EMPTY = ["How does BriefReady work?", "What should I paste in?"];
+const STARTERS_EMPTY = [
+  "I need a website for my restaurant",
+  "How does BriefReady work?",
+  "What should I paste in?",
+];
 
 function describe(action: AssistantAction, analysis: AnalysisResult | null): string {
   switch (action.type) {
@@ -75,10 +83,24 @@ function describe(action: AssistantAction, analysis: AnalysisResult | null): str
       return `Add requirement: ${action.title}`;
     case "open_section":
       return `Open ${SECTION_LABELS[action.section]}`;
+    case "set_request":
+      return action.mode === "append"
+        ? "Added details to Request page"
+        : "Updated Request page";
+    case "analyze_request":
+      return "Analyze request & open Summary";
   }
 }
 
-export function FloatingAssistant({ project, analysis, onApply, onHistoryChange, raised }: FloatingAssistantProps) {
+export function FloatingAssistant({
+  project,
+  analysis,
+  onApply,
+  onHistoryChange,
+  isAnalyzing = false,
+  analysisError = null,
+  raised,
+}: FloatingAssistantProps) {
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>(() =>
     project.voiceHistory.slice(-12).map((h) => ({ id: h.id, role: h.role, text: h.text }))
@@ -219,10 +241,18 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
         followUps: Array.isArray(json.suggestedFollowUps) ? json.suggestedFollowUps.slice(0, 3) : [],
         actions: [],
       };
-      // Opening a section changes nothing, so it happens straight away. Everything else waits for approval.
+      // Navigation, request updates, and analysis triggers run immediately; requirement/decision/question edits wait for approval.
       for (const action of actions) {
-        if (action.type === "open_section") {
-          onApply(action);
+        if (
+          action.type === "open_section" ||
+          action.type === "set_request" ||
+          action.type === "analyze_request"
+        ) {
+          if (action.type === "analyze_request" && isAnalyzing) {
+            assistantTurn.actions!.push({ action, state: "dismissed" });
+            continue;
+          }
+          await onApply(action);
           assistantTurn.actions!.push({ action, state: "applied" });
         } else {
           assistantTurn.actions!.push({ action, state: "pending" });
@@ -474,9 +504,19 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
               </div>
             )}
 
-            {error && (
+            {isAnalyzing && (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-[var(--radius-control)] border border-rule bg-sunk px-3 py-2 text-[13px] text-ink"
+              >
+                <span className="h-2 w-2 animate-pulse rounded-full bg-action" aria-hidden="true" />
+                <span>Analyzing your request… You&apos;ll be taken to the Summary page when complete.</span>
+              </div>
+            )}
+
+            {(error || analysisError) && (
               <p role="alert" className="rounded-[var(--radius-control)] bg-missing-wash px-3 py-2 text-[14px] text-missing">
-                {error}
+                {error ?? analysisError}
               </p>
             )}
           </div>

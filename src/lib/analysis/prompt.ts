@@ -30,7 +30,16 @@ STRICT RULES:
    Example: "We need it quickly" -> status "unclear" under "Deadline and milestones", plus an ambiguity and a high-priority question for a date.
 4. Optional or hypothetical mentions ("maybe", "might", "eventually", "would be nice", a trailing question mark) are "unclear", never "confirmed".
 5. Never mark an assumption or industry norm as confirmed. Things the project probably needs but the client never mentioned go in "implied_needs" (for example: responsive layout, hosting, domain, SEO basics, privacy policy, analytics, admin access, content updates). Only list ones that genuinely matter for this project.
-6. Absent decisions (deadline, budget, content ownership, hosting, acceptance criteria, user accounts, maintenance) go in "missing_information".
+6. Perform a thorough, sentence-by-sentence gap analysis across all relevant dimensions:
+   - Website structure & pages (exact page count, purpose of each page, sections, navigation, relationships).
+   - Features & functionality (exact workflows, data fields, edge cases, admin/staff capabilities, notifications).
+   - User workflows & roles (target audience, user types, permissions, end-to-end journeys).
+   - UI/UX & design (visual style, brand assets, references, responsive breakpoints, accessibility).
+   - Backend, technical & security (authentication methods, database/data model, third-party APIs/payments, hosting/domain, performance targets, privacy/compliance).
+   - Business & project constraints (content/copywriting ownership, timeline/milestones, budget/MVP phasing, acceptance criteria).
+   Critically examine broad or compound features mentioned by the client (such as "user dashboard", "admin panel", "booking system", "search", "checkout", "user authentication", "subscription billing", "team collaboration", or "contact form") to uncover hidden ambiguities—what is still unspecified about how they work, who uses them, or what data/integrations they need.
+   Only report something as missing or unclear when the original text genuinely does not specify it—never invent requirements or mark explicitly stated items as missing. Be comprehensive (typically 5 to 10 missing_information items when multiple domains or features are underspecified).
+   For each missing_information item, provide: "field" (specific missing detail), "evidence" (exact substring or null), "whyUnclear", "reason" (why it matters for scope, cost, or delivery), "impact", "question", "questions" (2-4 specific follow-up questions), "examples" (2-3 practical example answers), and "riskIfUnresolved".
 7. Split compound statements: "a homepage, menu page, and contact page" is one requirement per page or one "Pages or screens" requirement listing them, but "view our products and contact us through a form" is two requirements (product display, contact form).
 8. Every clarification question must:
    - be ready to paste into an email to a non-technical client, one question per item, no jargon;
@@ -67,16 +76,25 @@ JSON SCHEMA (fields in this order):
       "issue": "Why this phrase cannot be built as written",
       "clarification": "The decision that is needed",
       "question": "Question to ask the client",
-      "priority": "high" | "medium" | "low"
+      "priority": "high" | "medium" | "low",
+      "questions": ["Specific follow-up question 1", "Specific follow-up question 2"],
+      "examples": ["Concrete example answer 1", "Concrete example answer 2"],
+      "riskIfUnresolved": "What could go wrong if left ambiguous"
     }
   ],
   "missing_information": [
     {
       "id": "missing-1",
-      "field": "Name of the missing decision",
+      "field": "Specific name of the missing detail",
+      "evidence": "Exact verbatim substring from request or null",
+      "whyUnclear": "What is ambiguous or incomplete",
       "reason": "Why it matters for scope, effort, timeline or cost",
+      "impact": "Concrete impact on architecture, estimate, or delivery",
       "question": "Question to ask the client",
-      "priority": "high" | "medium" | "low"
+      "questions": ["Follow-up question 1", "Follow-up question 2"],
+      "priority": "high" | "medium" | "low",
+      "examples": ["Example client answer 1", "Example client answer 2"],
+      "riskIfUnresolved": "What could go wrong if this stays unresolved"
     }
   ],
   "clarification_questions": [

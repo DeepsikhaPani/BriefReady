@@ -200,6 +200,9 @@ export function validateAndBuildAnalysisResult(
         amb.question?.trim() ||
         `Could you clarify what you mean by "${amb.phrase.trim()}"?`,
       priority: amb.priority,
+      ...(amb.questions?.length ? { questions: amb.questions.map((q) => q.trim()).filter(Boolean) } : {}),
+      ...(amb.examples?.length ? { examples: amb.examples.map((e) => e.trim()).filter(Boolean) } : {}),
+      ...(amb.riskIfUnresolved?.trim() ? { riskIfUnresolved: amb.riskIfUnresolved.trim() } : {}),
     };
   });
 
@@ -212,13 +215,25 @@ export function validateAndBuildAnalysisResult(
 
   // 3. Validate missing information
   const missingInformation: MissingInfoItem[] = parsed.missing_information.map(
-    (item, index) => ({
-      id: item.id?.trim() || `missing-${index + 1}`,
-      field: item.field.trim(),
-      reason: item.reason.trim(),
-      question: item.question.trim(),
-      priority: item.priority,
-    })
+    (item, index) => {
+      const matchedEvidence = findExactEvidenceSubstring(
+        originalRequest,
+        item.evidence
+      );
+      return {
+        id: item.id?.trim() || `missing-${index + 1}`,
+        field: item.field.trim(),
+        reason: item.reason.trim(),
+        question: item.question.trim(),
+        priority: item.priority,
+        ...(matchedEvidence ? { evidence: matchedEvidence, evidenceVerified: true } : {}),
+        ...(item.whyUnclear?.trim() ? { whyUnclear: item.whyUnclear.trim() } : {}),
+        ...(item.impact?.trim() ? { impact: item.impact.trim() } : {}),
+        ...(item.questions?.length ? { questions: item.questions.map((q) => q.trim()).filter(Boolean) } : {}),
+        ...(item.examples?.length ? { examples: item.examples.map((e) => e.trim()).filter(Boolean) } : {}),
+        ...(item.riskIfUnresolved?.trim() ? { riskIfUnresolved: item.riskIfUnresolved.trim() } : {}),
+      };
+    }
   );
 
   // 4. Validate deliverables: only evidence-verified deliverables stay in confirmed

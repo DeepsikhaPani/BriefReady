@@ -57,6 +57,20 @@ export const RawAIRequirementSchema = z.object({
   priority: PriorityLevelSchema.nullish().transform((v) => v ?? "medium"),
 });
 
+const optionalNullableString = () =>
+  z
+    .string()
+    .nullish()
+    .transform((v) => (typeof v === "string" ? v : undefined))
+    .optional();
+
+const optionalNullableStringArray = () =>
+  z
+    .array(z.string())
+    .nullish()
+    .transform((v) => (Array.isArray(v) ? v : undefined))
+    .optional();
+
 export const RawAIAmbiguitySchema = z.object({
   id: z.string().nullish().transform((v) => v ?? undefined),
   phrase: z.string().min(1),
@@ -64,6 +78,9 @@ export const RawAIAmbiguitySchema = z.object({
   clarification: nullableString("Clarify concrete target criteria with client."),
   question: z.string().nullish().transform((v) => v ?? undefined),
   priority: PriorityLevelSchema.nullish().transform((v) => v ?? "medium"),
+  questions: optionalNullableStringArray(),
+  examples: optionalNullableStringArray(),
+  riskIfUnresolved: optionalNullableString(),
 });
 
 export const RawAIMissingInfoSchema = z.object({
@@ -72,6 +89,12 @@ export const RawAIMissingInfoSchema = z.object({
   reason: nullableString("Required for accurate scoping and architecture."),
   question: nullableString("Could you clarify this requirement?"),
   priority: PriorityLevelSchema.nullish().transform((v) => v ?? "high"),
+  evidence: z.string().nullable().optional(),
+  whyUnclear: optionalNullableString(),
+  impact: optionalNullableString(),
+  questions: optionalNullableStringArray(),
+  examples: optionalNullableStringArray(),
+  riskIfUnresolved: optionalNullableString(),
 });
 
 export const RawAIClarificationQuestionSchema = z.object({

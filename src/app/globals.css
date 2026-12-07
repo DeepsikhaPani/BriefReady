@@ -30,6 +30,10 @@
   --unclear-wash: #fbf5d6;
   --missing-wash: #fbebe6;
 
+  --chart-confirmed: #16a34a;
+  --chart-unclear: #d97706;
+  --chart-missing: #dc2626;
+
   --overlay-shadow: 0 18px 48px -12px rgb(26 31 43 / 0.28), 0 2px 6px rgb(26 31 43 / 0.08);
 
   /* Legacy aliases kept so older inline styles resolve to the new system */
@@ -64,6 +68,10 @@
   --confirmed-wash: rgb(96 200 135 / 0.1);
   --unclear-wash: rgb(233 207 90 / 0.1);
   --missing-wash: rgb(240 138 114 / 0.1);
+
+  --chart-confirmed: #22c55e;
+  --chart-unclear: #f59e0b;
+  --chart-missing: #ef4444;
 
   --overlay-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
 }
