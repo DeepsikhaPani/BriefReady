@@ -1,7 +1,8 @@
 """Start BriefReady.
 
-Next.js serves the frontend and the API routes in one process
-(http://localhost:3000). Run from the project root:
+Runs the Next.js development server: frontend and API routes in one
+process (http://localhost:3000). For production, build and run the
+standalone server instead (see README). Run from the project root:
 
     python main.py
 """

@@ -15,6 +15,21 @@ services:
         limits:
           memory: 128M
 
+  # Stores accounts, synced projects and client review links. Data persists in the mongo-data volume.
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    command: ["mongod", "--bind_ip_all", "--quiet"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - briefready_net
+
   app:
     build:
       context: .
@@ -27,7 +42,10 @@ services:
       PORT: 3000
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-30000}
       GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-3.8-live}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
@@ -36,23 +54,34 @@ services:
       AI_DAILY_REQUEST_LIMIT: ${AI_DAILY_REQUEST_LIMIT:-200}
       AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-2500}
       REDIS_URL: redis://redis:6379
-      # Optional accounts: point MONGODB_URI at MongoDB Atlas and set BETTER_AUTH_SECRET.
-      MONGODB_URI: ${MONGODB_URI:-}
+      # Accounts use the bundled mongo service by default; point MONGODB_URI at Atlas to use that instead.
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017}
       MONGODB_DB: ${MONGODB_DB:-briefready}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      # Required (min. 32 chars): openssl rand -base64 32
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (openssl rand -base64 32)}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
+      # Set to 1 when a reverse proxy (nginx, Caddy, a load balancer) sits in front and sets X-Forwarded-For.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      SHARE_LINK_TTL_DAYS: ${SHARE_LINK_TTL_DAYS:-14}
+      # Optional transactional mail for password reset / verification (Resend).
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-5}
       RATE_LIMIT_PER_HOUR: ${RATE_LIMIT_PER_HOUR:-20}
       RATE_LIMIT_PER_DAY: ${RATE_LIMIT_PER_DAY:-50}
-      MAX_REQUEST_BYTES: ${MAX_REQUEST_BYTES:-20480}
+      MAX_REQUEST_BYTES: ${MAX_REQUEST_BYTES:-94096}
       MAX_CONCURRENT_ANALYSES: ${MAX_CONCURRENT_ANALYSES:-2}
-      RATE_LIMIT_HMAC_SECRET: ${RATE_LIMIT_HMAC_SECRET:-change-me-in-production}
+      RATE_LIMIT_HMAC_SECRET: ${RATE_LIMIT_HMAC_SECRET:?Set RATE_LIMIT_HMAC_SECRET (openssl rand -hex 32)}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3000/api/auth/google/callback}
-      TOKEN_ENCRYPTION_SECRET: ${TOKEN_ENCRYPTION_SECRET:-change-me-in-production-32chars}
+      # Required only when GOOGLE_CLIENT_ID is set: openssl rand -hex 32
+      TOKEN_ENCRYPTION_SECRET: ${TOKEN_ENCRYPTION_SECRET:-}
     depends_on:
       redis:
+        condition: service_healthy
+      mongo:
         condition: service_healthy
     networks:
       - briefready_net
@@ -64,3 +93,6 @@ services:
 networks:
   briefready_net:
     driver: bridge
+
+volumes:
+  mongo-data:
