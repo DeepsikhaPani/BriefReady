@@ -22,7 +22,6 @@ import {
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Wordmark } from "@/components/landing/Wordmark";
@@ -595,6 +594,10 @@ export default function WorkspacePage() {
   };
 
   const activeAttention = clientAttentionCount(activeProject);
+  const latestRequestTextRef = useRef(activeProject.requestText);
+  useEffect(() => {
+    latestRequestTextRef.current = activeProject.requestText;
+  }, [activeProject.requestText]);
 
   const openQuestions = (ids: string[]) => {
     setHighlightQuestionIds(ids);
@@ -609,6 +612,13 @@ export default function WorkspacePage() {
 
   const handleAnalyze = async () => {
     if (isLoading) return;
+    const textToAnalyze = activeProject.requestText.trim();
+    if (!textToAnalyze) {
+      setError("Describe the project on the Request page before analyzing.");
+      setSection("request");
+      return;
+    }
+
     setError(null);
     setIsLoading(true);
 
@@ -619,7 +629,7 @@ export default function WorkspacePage() {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestText: activeProject.requestText }),
+        body: JSON.stringify({ requestText: textToAnalyze }),
         signal: controller.signal,
       });
 
@@ -753,7 +763,7 @@ export default function WorkspacePage() {
     );
   };
 
-  const applyAssistantAction = (action: AssistantAction): string => {
+  const applyAssistantAction = async (action: AssistantAction): Promise<string> => {
     switch (action.type) {
       case "answer_question":
         updateActiveProject((p) => answerQuestion(p, action.questionId, action.answer, "ai_assistant"));
@@ -804,6 +814,49 @@ export default function WorkspacePage() {
         go("request");
         showFeedback("success", `Started project "${fresh.name}".`);
         return `Started project "${fresh.name}"`;
+      }
+      case "set_request": {
+        const incoming = action.text.trim();
+        const prev = latestRequestTextRef.current.trim();
+        const isSample = prev === SAMPLE_BAKERY_REQUEST.trim();
+        const replace = action.mode !== "append" || !prev || isSample;
+        // Replacing an analyzed project or a draft the user wrote would lose work, so that starts a new project.
+        if (replace && (activeProject.analysis || (prev && !isSample))) {
+          const fresh: WorkspaceProject = { ...createEmptyProject(), requestText: incoming };
+          latestRequestTextRef.current = incoming;
+          // Carry the conversation over so the assistant panel keeps it after switching projects.
+          const fromId = activeProject.id;
+          setProjects((list) => [
+            { ...fresh, voiceHistory: list.find((p) => p.id === fromId)?.voiceHistory ?? [] },
+            ...list,
+          ]);
+          setActiveProjectId(fresh.id);
+          setError(null);
+          go("request");
+          showFeedback("success", "Started a new project with that request.");
+          return "Started a new project";
+        }
+        const nextText =
+          replace ? incoming : prev.toLowerCase().includes(incoming.toLowerCase()) ? prev : `${prev}
+${incoming}`;
+        latestRequestTextRef.current = nextText;
+        updateActiveProject((p) => ({ ...p, requestText: nextText }));
+        setError(null);
+        go("request");
+        showFeedback("success", replace ? "Request added." : "Added to the request.");
+        return replace ? "Request added" : "Added to the request";
+      }
+      case "analyze_request": {
+        if (isLoading) return "Analysis already running";
+        if (!latestRequestTextRef.current.trim()) {
+          setError("Describe the project on the Request page before analyzing.");
+          go("request");
+          return "Request is empty";
+        }
+        // Runs on the next render, so it sees a request or project the assistant has just set.
+        setAutoAnalyze(true);
+        go("request");
+        return "Analysis started";
       }
     }
   };
@@ -987,21 +1040,6 @@ export default function WorkspacePage() {
               <History className="h-4 w-4" aria-hidden="true" />
               <span className="hidden lg:inline">History</span>
             </button>
-            <button
-              id="assistant-toggle"
-              type="button"
-              onClick={() => setAssistantOpen((o) => !o)}
-              aria-expanded={assistantOpen}
-              aria-controls="assistant-panel"
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-[14px] font-semibold transition-colors",
-                assistantOpen ? "bg-ink text-paper" : "bg-action-soft text-action hover:bg-action-soft/70"
-              )}
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Assistant</span>
-              <span className="sr-only sm:hidden">Assistant</span>
-            </button>
             <ThemeSwitcher compact />
             <AccountMenu account={account} onSignOut={() => setSigningOut(true)} />
           </div>
@@ -1140,8 +1178,7 @@ export default function WorkspacePage() {
           tabIndex={-1}
           className={cn(
             "min-w-0 flex-1 px-4 pt-6 outline-none sm:px-6 lg:px-10 lg:pt-8",
-            showNextBar ? "pb-48 md:pb-32" : "pb-28 md:pb-16",
-            assistantOpen && "lg:pr-[420px]"
+            showNextBar ? "pb-48 md:pb-32" : "pb-28 md:pb-16"
           )}
         >
           {view === "projects" ? (
@@ -1352,7 +1389,7 @@ export default function WorkspacePage() {
                           setReqFilter("all");
                           setFocusReqId(id);
                         }}
-                        className="hidden lg:block"
+                        className="hidden lg:flex"
                       />
                     </div>
                   )}
@@ -1517,10 +1554,7 @@ export default function WorkspacePage() {
           currentStage={section}
           onAct={actOnNextStep}
           busy={reviewCheck.checking && nextStep.tone === "waiting"}
-          className={cn(
-            "fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 md:bottom-0 md:left-60",
-            assistantOpen && "lg:right-[380px]"
-          )}
+          className="fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] z-30 md:bottom-0 md:left-60"
         />
       )}
 
@@ -1624,7 +1658,9 @@ export default function WorkspacePage() {
         onHistoryChange={(history) => updateActiveProject((p) => ({ ...p, voiceHistory: history }))}
         open={assistantOpen}
         onOpenChange={setAssistantOpen}
-        returnFocusId="assistant-toggle"
+        aboveNextBar={showNextBar}
+        isAnalyzing={isLoading}
+        analysisError={error}
       />
 
       <HistoryDrawer open={showHistory} onClose={closeHistory}>

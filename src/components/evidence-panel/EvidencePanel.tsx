@@ -80,7 +80,7 @@ export function EvidencePanel({ source, requirements, activeId, onSelectRequirem
     <aside
       aria-labelledby="evidence-heading"
       className={cn(
-        "flex flex-col rounded-[var(--radius-panel)] border border-rule bg-surface lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-170px)]",
+        "flex flex-col overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-surface lg:sticky lg:top-[72px] lg:max-h-[calc(100vh-170px)]",
         className
       )}
     >
@@ -93,7 +93,10 @@ export function EvidencePanel({ source, requirements, activeId, onSelectRequirem
         </p>
       </div>
 
-      <div className="font-serif-display min-h-0 flex-1 overflow-y-auto px-4 py-4 text-[16px] leading-[1.75] whitespace-pre-wrap text-ink">
+      <div
+        tabIndex={0}
+        aria-label="Client message text"
+        className="font-serif-display max-h-[60vh] min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-inset lg:max-h-none text-[16px] leading-[1.75] whitespace-pre-wrap text-ink">
         {segments.map((seg) => {
           if (seg.reqIds.length === 0 || !seg.status) {
             return (

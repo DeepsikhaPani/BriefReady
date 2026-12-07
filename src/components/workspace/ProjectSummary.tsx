@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import type { AnalysisResult, KeyFact, NextAction, NextActionKind } from "@/types/analysis";
 import type { QuestionStateRecord } from "@/types/project";
 import { Meter, StatusDot, type WorkspaceSection } from "./parts";
+import { RequirementsPieChart } from "./RequirementsPieChart";
 
 interface ProjectSummaryProps {
   analysis: AnalysisResult;
@@ -168,6 +169,8 @@ export function ProjectSummary({
           ))}
         </ul>
       </section>
+
+      <RequirementsPieChart analysis={analysis} onSelectCategory={onOpenRequirements} />
 
       {/* The work: what the freelancer should do, in order */}
       <section aria-labelledby="next-title">
