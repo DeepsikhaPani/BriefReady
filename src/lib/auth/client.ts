@@ -7,6 +7,26 @@ import { AUTH_BASE_PATH } from "./constants";
 export const authClient = createAuthClient({ basePath: AUTH_BASE_PATH });
 
 /** Turns Better Auth's error into a sentence for the form. */
+/** Plain-language text for the `?error=` code Better Auth adds when a Google sign-in fails. */
+export function oauthErrorMessage(code: string | null): string | null {
+  if (!code) return null;
+  switch (code) {
+    case "account_not_linked":
+      return "An account with this email already exists and Google couldn't confirm the address. Sign in with your email and password instead.";
+    case "access_denied":
+      return "Google sign-in was cancelled.";
+    case "email_not_verified":
+    case "email_not_found":
+      return "Google didn't share a confirmed email address for this account, so we can't sign you in with it.";
+    case "state_not_found":
+    case "state_mismatch":
+    case "please_restart_the_process":
+      return "The sign-in took too long or was opened in another tab. Try Continue with Google again.";
+    default:
+      return "Google sign-in didn't work. Try again, or sign in with your email and password.";
+  }
+}
+
 export function authErrorMessage(error: { message?: string; code?: string; status?: number } | null | undefined): string {
   if (!error) return "Something went wrong. Try again.";
   if (error.status === 429) return "Too many attempts. Wait a minute and try again.";

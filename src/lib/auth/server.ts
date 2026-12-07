@@ -5,7 +5,9 @@ import { nextCookies } from "better-auth/next-js";
 import { ensureIndexes, getDb, getMongoClient, isDatabaseEnabled } from "@/lib/db/client";
 import { deleteAllUserData } from "@/lib/db/projects";
 import { deliverAccountLink, isEmailVerificationRequired } from "@/lib/email/system-mailer";
+import { CLIENT_IP_HEADER } from "@/lib/security/split-deploy";
 import { AUTH_BASE_PATH } from "./constants";
+import { dropUnconfirmedPassword } from "./link-guard";
 
 const DAY = 60 * 60 * 24;
 
@@ -20,6 +22,12 @@ function createAuth() {
     basePath: AUTH_BASE_PATH,
     secret: process.env.BETTER_AUTH_SECRET,
     trustedOrigins: [appUrl()],
+    // Behind the split-deployment proxy the client IP arrives in our own header. The backend
+    // answers /api only with a valid proxy secret, and the frontend overwrites that header,
+    // so a client can't set it. Otherwise Better Auth reads x-forwarded-for as usual.
+    ...(process.env.FRONTEND_URL?.trim()
+      ? { advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } } }
+      : {}),
     // Standalone MongoDB (local Docker, Atlas M0 works either way) has no transactions.
     database: mongodbAdapter(getDb(), { client: getMongoClient(), transaction: false }),
     emailAndPassword: {
@@ -52,6 +60,26 @@ function createAuth() {
           },
         }
       : {}),
+    account: {
+      accountLinking: {
+        enabled: true,
+        // Better Auth's default refuses to attach Google to an account whose email was never
+        // confirmed, which left people stuck (for example after signing up again with email
+        // following an account deletion). Google is still only linked when Google itself has
+        // verified the email, and the hook below removes the unconfirmed password first.
+        requireLocalEmailVerified: false,
+      },
+    },
+    databaseHooks: {
+      account: {
+        create: {
+          // Better Auth marks the email verified once the link is made.
+          before: async (account, ctx) => {
+            if (ctx) await dropUnconfirmedPassword(account, ctx.context.internalAdapter);
+          },
+        },
+      },
+    },
     session: {
       expiresIn: 30 * DAY,
       updateAge: DAY,

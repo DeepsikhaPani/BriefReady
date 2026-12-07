@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { authClient, authErrorMessage } from "@/lib/auth/client";
+import { authClient, authErrorMessage, oauthErrorMessage } from "@/lib/auth/client";
 import { refreshAccount, useAccount } from "@/lib/account/useAccount";
 import { safeNext, TextInput } from "./AccountShell";
 
@@ -36,7 +36,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A failed Google sign-in comes back here with ?error=<code>.
+  const [error, setError] = useState<string | null>(() => oauthErrorMessage(params.get("error")));
   const [notice, setNotice] = useState<string | null>(null);
 
   const copy = COPY[mode];
@@ -133,6 +134,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     const result = await authClient.signIn.social({
       provider: "google",
       callbackURL: next,
+      errorCallbackURL: `/${mode}${next !== "/workspace" ? `?next=${encodeURIComponent(next)}` : ""}`,
     });
     if (result?.error) {
       setBusy(false);
