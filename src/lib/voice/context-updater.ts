@@ -4,6 +4,7 @@ import {
   RequirementItem,
 } from "@/types/analysis";
 import { analyzeProjectRequest } from "@/lib/analysis/analyzer";
+import { runFallbackAnalysis } from "@/lib/analysis/fallback-analyzer";
 export { DEFAULT_ASSISTANT_PREFERENCES } from "./preferences";
 
 /**
@@ -23,12 +24,10 @@ export async function processVoiceTurnContext(
   const trimmed = utterance.trim();
   const timestamp = new Date().toISOString();
 
-  // Combine original request with new voice context so evidence & context stay grounded
-  const combinedSource = currentAnalysis
-    ? `${currentAnalysis.originalRequest}\n\n[Voice Follow-up]: ${trimmed}`
-    : trimmed;
-
-  const fresh = await analyzeProjectRequest(combinedSource);
+  // The first turn creates the project with a full analysis. Follow-up turns only extract
+  // what the new sentence adds, offline: re-running the paid model on every utterance was
+  // slow, burned the AI budget, and mixed the speaker's words into the client's request.
+  const fresh = currentAnalysis ? runFallbackAnalysis(trimmed) : await analyzeProjectRequest(trimmed);
   const extractedUpdates: string[] = [];
 
   if (!currentAnalysis) {
@@ -74,8 +73,14 @@ export async function processVoiceTurnContext(
     const key = candidate.title.toLowerCase();
     const existing = existingByTitle.get(key);
     if (!existing) {
+      if (/^unscoped project request$/i.test(candidate.title)) continue;
       mergedRequirements.push({
         ...candidate,
+        // Said in a follow-up, not written by the client: never confirmed client scope.
+        status: candidate.status === "confirmed" ? "unclear" : candidate.status,
+        evidence: null,
+        evidenceVerified: false,
+        reason: `Mentioned in a follow-up ("${trimmed.slice(0, 120)}"); confirm with the client.`,
         source: "voice",
         decisionHistory: [
           {
@@ -88,15 +93,14 @@ export async function processVoiceTurnContext(
       extractedUpdates.push(
         `Added "${candidate.title}" (${candidate.status})`
       );
-    } else if (existing.status !== candidate.status) {
+    } else if (existing.status !== candidate.status && candidate.status !== "confirmed") {
       const idx = mergedRequirements.findIndex((r) => r.id === existing.id);
       if (idx !== -1) {
         mergedRequirements[idx] = {
           ...existing,
           status: candidate.status,
-          evidence: candidate.evidence ?? existing.evidence,
-          evidenceVerified:
-            candidate.evidenceVerified || existing.evidenceVerified,
+          evidence: existing.evidence,
+          evidenceVerified: existing.evidenceVerified,
           reason: candidate.reason,
           source: "voice",
           decisionHistory: [

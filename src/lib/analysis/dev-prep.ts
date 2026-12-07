@@ -1,6 +1,12 @@
 import { PriorityLevel, RequirementItem } from "@/types/analysis";
 import { TestCaseItem, UserStoryItem } from "@/types/project";
 
+function lowerFirst(text: string): string {
+  // Keep acronyms ("SSO", "API") as written; lower-case an ordinary leading capital.
+  if (/^[A-Z]{2,}/.test(text)) return text;
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 export function buildDeterministicUserStories(
   requirements: RequirementItem[]
 ): UserStoryItem[] {
@@ -13,10 +19,10 @@ export function buildDeterministicUserStories(
       : req.category === "Client responsibilities"
       ? "client stakeholder"
       : "user";
-    const functionality = req.title.toLowerCase();
+    const functionality = lowerFirst(req.title.trim());
     const benefit =
-      req.description.trim().replace(/\.+$/, "") ||
-      "achieve the agreed project workflow reliably";
+      lowerFirst(req.description.trim().replace(/\.+$/, "")) ||
+      "the agreed project workflow works reliably";
 
     return {
       id: `US-${String(index + 1).padStart(3, "0")}`,
@@ -32,7 +38,7 @@ export function buildDeterministicUserStories(
           : "Behavior is verified against agreed project brief.",
         "Errors and edge cases display accessible, actionable feedback.",
       ],
-      source: "ai_generated",
+      source: "template",
       verified: false,
     };
   });
@@ -62,7 +68,7 @@ export function buildDeterministicTestCases(
     ],
     expectedResult: `${req.description} Completes without errors and persists expected state.`,
     priority: req.priority as PriorityLevel,
-    source: "ai_generated",
+    source: "template",
     verified: false,
   }));
 }

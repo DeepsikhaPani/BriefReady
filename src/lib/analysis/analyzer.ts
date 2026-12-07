@@ -4,195 +4,76 @@ import { validateAndBuildAnalysisResult } from "./validator";
 import { runFallbackAnalysis } from "./fallback-analyzer";
 import { getSecOpsConfig } from "@/lib/security/config";
 import { getRateLimiterStore } from "@/lib/security/rate-limiter";
-import { extractJsonFromText } from "./gemini-client";
+import { generateJson, type AiFailureCode } from "./gemini-client";
+import { detectInstructionLikeText, detectNonProjectInput } from "./input-quality";
 
-// The richer analysis returns several thousand tokens of JSON; give it time to finish.
-const AI_TIMEOUT_MS = 50000;
+// The richer analysis returns several thousand tokens of JSON; give each attempt time to finish.
+const ANALYSIS_TIMEOUT_MS = 45_000;
 
-async function callGemini(
-  requestText: string,
-  apiKey: string,
-  model: string,
-  maxOutputTokens: number
-): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
-
-  try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: ANALYSIS_SYSTEM_PROMPT }],
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: buildAnalysisUserPrompt(requestText) }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens,
-          responseMimeType: "application/json",
-        },
-      }),
-    });
-
-    if (!res.ok) {
-      throw new Error(`Gemini API responded with status ${res.status}`);
-    }
-
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (typeof text !== "string" || !text.trim()) {
-      throw new Error("Gemini API returned an empty response.");
-    }
-
-    return extractJsonFromText(text);
-  } finally {
-    clearTimeout(timer);
-  }
+function fallbackMessage(code: AiFailureCode, reason: string): string {
+  const tail =
+    code === "disabled" || code === "no_key"
+      ? "Showing the offline (rule-based) analysis."
+      : "Showing the offline (rule-based) analysis. You can re-run it with AI later.";
+  return `${reason} ${tail}`;
 }
 
-async function callOpenAI(
-  requestText: string,
-  apiKey: string,
-  baseUrl: string,
-  model: string,
-  maxOutputTokens: number
-): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
-
-  try {
-    const cleanBase = baseUrl.replace(/\/+$/, "");
-    const res = await fetch(`${cleanBase}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        temperature: 0.1,
-        max_tokens: maxOutputTokens,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: ANALYSIS_SYSTEM_PROMPT },
-          { role: "user", content: buildAnalysisUserPrompt(requestText) },
-        ],
-      }),
-    });
-
-    if (!res.ok) {
-      throw new Error(`OpenAI API responded with status ${res.status}`);
-    }
-
-    const data = await res.json();
-    const text = data?.choices?.[0]?.message?.content;
-    if (typeof text !== "string" || !text.trim()) {
-      throw new Error("OpenAI API returned an empty response.");
-    }
-
-    return extractJsonFromText(text);
-  } finally {
-    clearTimeout(timer);
-  }
+export async function analyzeProjectRequest(requestText: string): Promise<AnalysisResult> {
+  const result = await runAnalysis(requestText);
+  const warning = detectInstructionLikeText(requestText);
+  return warning ? { ...result, inputWarnings: [...(result.inputWarnings ?? []), warning] } : result;
 }
 
-export async function analyzeProjectRequest(
-  requestText: string
-): Promise<AnalysisResult> {
-  const secOps = getSecOpsConfig();
+async function runAnalysis(requestText: string): Promise<AnalysisResult> {
   const store = getRateLimiterStore();
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
 
-  if (!secOps.aiEnabled) {
+  // Gibberish or a non-request never reaches the paid model.
+  const quality = detectNonProjectInput(requestText);
+  if (quality) {
     await store.recordMetric("fallback");
-    return runFallbackAnalysis(
-      requestText,
-      "Paid AI analysis is temporarily disabled (AI_ENABLED=false); running in Heuristic Fallback Mode."
-    );
+    return { ...runFallbackAnalysis(requestText, quality), fallbackCode: "not_a_request" };
   }
 
-  if (geminiKey || openaiKey) {
-    const budget = await store.tryConsumeAiBudget();
-    if (!budget.allowed) {
-      await store.recordMetric("fallback");
-      return runFallbackAnalysis(
-        requestText,
-        "Daily AI request budget exhausted; safely switched to Heuristic Fallback Mode."
-      );
-    }
+  if (!getSecOpsConfig().aiEnabled) {
+    await store.recordMetric("fallback");
+    return {
+      ...runFallbackAnalysis(requestText, fallbackMessage("disabled", "AI is switched off on this server (AI_ENABLED=false).")),
+      fallbackCode: "disabled",
+    };
   }
 
-  if (geminiKey) {
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const result = await generateJson({
+    systemPrompt: ANALYSIS_SYSTEM_PROMPT,
+    userPrompt: buildAnalysisUserPrompt(requestText),
+    maxOutputTokens: getSecOpsConfig().aiAnalysisMaxOutputTokens,
+    temperature: 0.1,
+    timeoutMs: ANALYSIS_TIMEOUT_MS,
+  });
+
+  if (result.ok) {
     try {
-      const rawJson = await callGemini(
-        requestText,
-        geminiKey,
-        model,
-        secOps.aiAnalysisMaxOutputTokens
-      );
-      return validateAndBuildAnalysisResult(rawJson, requestText, {
-        analysisMode: "ai",
-        providerLabel: `Google Gemini (${model})`,
-      });
-    } catch (err) {
+      const label = result.provider === "gemini" ? `Google Gemini (${result.model})` : `OpenAI (${result.model})`;
+      return {
+        ...validateAndBuildAnalysisResult(result.data, requestText, {
+          analysisMode: "ai",
+          providerLabel: label,
+        }),
+        model: result.model,
+      };
+    } catch {
+      await store.refundAiBudget();
       await store.recordMetric("fallback");
-      console.warn(
-        "[BriefReady] Gemini analysis failed, using fallback:",
-        err instanceof Error ? err.message : "unknown_error"
-      );
-      return runFallbackAnalysis(
-        requestText,
-        "Full AI analysis is temporarily unavailable. Showing provisional offline analysis — you can retry anytime."
-      );
-    }
-  }
-
-  if (openaiKey) {
-    const baseUrl =
-      process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1";
-    const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
-    try {
-      const rawJson = await callOpenAI(
-        requestText,
-        openaiKey,
-        baseUrl,
-        model,
-        secOps.aiAnalysisMaxOutputTokens
-      );
-      return validateAndBuildAnalysisResult(rawJson, requestText, {
-        analysisMode: "ai",
-        providerLabel: `OpenAI (${model})`,
-      });
-    } catch (err) {
-      await store.recordMetric("fallback");
-      console.warn(
-        "[BriefReady] OpenAI analysis failed, using fallback:",
-        err instanceof Error ? err.message : "unknown_error"
-      );
-      return runFallbackAnalysis(
-        requestText,
-        "Full AI analysis is temporarily unavailable. Showing provisional offline analysis — you can retry anytime."
-      );
+      return {
+        ...runFallbackAnalysis(
+          requestText,
+          fallbackMessage("bad_response", "The AI reply did not match the expected format.")
+        ),
+        fallbackCode: "bad_response",
+      };
     }
   }
 
   await store.recordMetric("fallback");
-  return runFallbackAnalysis(
-    requestText,
-    "No AI API key configured on the server; running in Heuristic Fallback Mode."
-  );
+  console.warn(`[BriefReady] AI analysis unavailable (${result.code}${result.status ? ` ${result.status}` : ""}); using fallback.`);
+  return { ...runFallbackAnalysis(requestText, fallbackMessage(result.code, result.reason)), fallbackCode: result.code };
 }

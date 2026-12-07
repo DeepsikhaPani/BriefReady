@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSecOpsConfig } from "@/lib/security/config";
+import { getGeminiLiveModel } from "@/lib/analysis/gemini-client";
+import { isForeignOrigin } from "@/lib/security/guard";
 import {
   getClientIpHash,
   getRateLimiterStore,
@@ -10,15 +12,16 @@ export async function POST(request: NextRequest) {
   const store = getRateLimiterStore();
   const ipHash = getClientIpHash(request);
 
-  const rl = await store.checkAndAcquire(ipHash);
+  if (isForeignOrigin(request)) {
+    return NextResponse.json({ error: "Request blocked.", code: "FORBIDDEN_ORIGIN" }, { status: 403 });
+  }
+  const rl = await store.checkAndAcquire(ipHash, "voice");
   if (!rl.allowed) {
     return NextResponse.json(
       {
-        error: {
-          code: "RATE_LIMIT_EXCEEDED",
-          message: rl.message ?? "Too many voice session requests.",
-          retryAfter: rl.retryAfterSeconds,
-        },
+        error: rl.message ?? "Too many voice session requests.",
+        code: "RATE_LIMIT_EXCEEDED",
+        retryAfter: rl.retryAfterSeconds,
       },
       {
         status: rl.reason === "store_error" ? 503 : 429,
@@ -29,8 +32,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
-    const liveModel =
-      process.env.GEMINI_LIVE_MODEL?.trim() || "gemini-3.8-live";
+    const liveModel = getGeminiLiveModel();
 
     if (!cfg.aiEnabled || !geminiKey) {
       return NextResponse.json({
@@ -42,23 +44,32 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Attempt to mint a short-lived ephemeral token so the permanent API key stays server-side
-    const expireTime = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    const tokenRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1alpha/auth_tokens?key=${encodeURIComponent(
-        geminiKey
-      )}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          uses: 1,
-          expireTime,
-        }),
-      }
-    );
+    // The live session uses the shared daily AI budget like every other AI call.
+    const budget = await store.tryConsumeAiBudget();
+    if (!budget.allowed) {
+      return NextResponse.json({
+        mode: "simulated",
+        model: liveModel,
+        reason: "Today's AI request budget is used up. Using browser speech + server requirement extraction.",
+      });
+    }
+
+    // Mint a short-lived, single-use ephemeral token locked to our model, so the permanent
+    // key stays server-side and the token can't be reused for other models or prompts.
+    const now = Date.now();
+    const tokenRes = await fetch("https://generativelanguage.googleapis.com/v1alpha/auth_tokens", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+      body: JSON.stringify({
+        uses: 1,
+        expireTime: new Date(now + 15 * 60 * 1000).toISOString(),
+        newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+        bidiGenerateContentSetup: { model: `models/${liveModel}` },
+      }),
+    });
 
     if (!tokenRes.ok) {
+      await store.refundAiBudget();
       return NextResponse.json({
         mode: "simulated",
         model: liveModel,
@@ -79,11 +90,11 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({
       mode: "simulated",
-      model: process.env.GEMINI_LIVE_MODEL?.trim() || "gemini-3.8-live",
+      model: getGeminiLiveModel(),
       reason:
         "Could not initialize live voice token; using browser speech + server requirement extraction.",
     });
   } finally {
-    await store.releaseConcurrency(ipHash);
+    await store.releaseConcurrency(ipHash, "voice");
   }
 }

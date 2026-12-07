@@ -587,6 +587,45 @@ export function deliverablesToChecklistTasks(
   }));
 }
 
+function lowerFirstWord(text: string): string {
+  // Keep acronyms and product names as written ("SSO", "WordPress").
+  return /^[A-Z][a-z]/.test(text) && !/^[A-Z][a-z]+[A-Z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
+
+/** A task title that says what to do, not "Implement: <requirement>". */
+export function taskTitleForRequirement(req: Pick<RequirementItem, "title" | "category" | "status">): string {
+  const title = req.title.trim();
+  if (req.status !== "confirmed") return `Clarify with the client: ${lowerFirstWord(title)}`;
+  const named = title.match(/^(?:Named system or standard|Technical requirement):\s*(.+)$/i)?.[1];
+  if (named) return `Confirm access and scope for ${named}`;
+  switch (req.category) {
+    case "Pages or screens":
+      return `Design and build the ${lowerFirstWord(title)}`;
+    case "Features and functionality":
+      return `Build ${lowerFirstWord(title)}`;
+    case "Design requirements":
+      return `Design: ${lowerFirstWord(title)}`;
+    case "Technical constraints":
+      return `Set up and verify: ${lowerFirstWord(title)}`;
+    case "Deadline and milestones":
+      return `Plan the schedule around: ${lowerFirstWord(title)}`;
+    case "Budget":
+      return `Keep the estimate within: ${lowerFirstWord(title)}`;
+    case "Content and assets":
+    case "Client responsibilities":
+      return `Collect from the client: ${lowerFirstWord(title)}`;
+    case "Project type":
+    case "Project overview":
+      return `Set up the project: ${lowerFirstWord(title)}`;
+    default:
+      return `Deliver: ${lowerFirstWord(title)}`;
+  }
+}
+
+/**
+ * Checklist tasks from the requirements: confirmed ones become build tasks, unclear ones become
+ * "clarify with the client" tasks so nothing ambiguous is silently built or silently dropped.
+ */
 export function generateAITasksFromConfirmedRequirements(
   requirements: RequirementItem[],
   existingTasks: AdvancedChecklistTask[]
@@ -602,20 +641,23 @@ export function generateAITasksFromConfirmedRequirements(
   let orderOffset = existingTasks.length;
 
   for (const req of requirements) {
-    if (req.status !== "confirmed") continue;
+    if (req.status !== "confirmed" && req.status !== "unclear") continue;
     if (existingReqIds.has(req.id)) continue;
-    const candidateTitle = `Implement: ${req.title}`;
+    const candidateTitle = taskTitleForRequirement(req);
     if (existingTitles.has(candidateTitle.toLowerCase())) continue;
+    const clarify = req.status === "unclear";
 
     generated.push({
       id: `ai-task-${req.id}`,
       title: candidateTitle,
-      description: req.description,
+      description: clarify ? req.reason || req.description : req.description,
       relatedRequirementId: req.id,
       priority: req.priority,
       status: "todo",
-      category: req.category,
-      notes: "AI-generated from confirmed requirement.",
+      category: clarify ? "Clarification" : req.category,
+      notes: clarify
+        ? `Not confirmed yet. Ask the client before building "${req.title}".`
+        : `From the confirmed requirement "${req.title}".`,
       completed: false,
       source: "ai_generated",
       evidence: req.evidence,

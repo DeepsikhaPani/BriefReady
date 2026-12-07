@@ -21,6 +21,30 @@ function capitalize(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
+const NEGATION_RE = /\b(?:no|not|don't|do not|doesn't|won't|without|never|isn't|aren't)\b/i;
+
+/** Opening pleasantries that make poor titles ("Hi team,", "Hello Sam -"). */
+const GREETING_RE = /^(?:hi|hello|hey|dear|good\s+(?:morning|afternoon|evening)|greetings)\b[^,.!?\n-]{0,40}[,.!?\n-]\s*/i;
+
+/** A short, readable title from free text: greeting dropped, cut at a word boundary. */
+export function titleFromText(text: string, max = 60): string {
+  const cleaned = text.replace(GREETING_RE, "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "Client Project Brief";
+  if (cleaned.length <= max) return capitalize(cleaned.replace(/[.,;:!?]+$/, ""));
+  const cut = cleaned.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${capitalize((lastSpace > 20 ? cut.slice(0, lastSpace) : cut).replace(/[.,;:!?]+$/, ""))}…`;
+}
+
+type ProjectKind = "mobile app" | "web app" | "online store" | "website";
+
+function detectProjectKind(lower: string): ProjectKind {
+  if (/\b(?:mobile\s+app|ios|android|app\s+store|play\s+store)\b/.test(lower)) return "mobile app";
+  if (/\b(?:e-?commerce|online\s+store|shop(?:ify)?|webshop)\b/.test(lower)) return "online store";
+  if (/\b(?:dashboard|portal|platform|web\s+app(?:lication)?|saas|internal\s+tool|crm|erp)\b/.test(lower)) return "web app";
+  return "website";
+}
+
 export function runFallbackAnalysis(
   requestText: string,
   fallbackReason?: string
@@ -48,6 +72,20 @@ export function runFallbackAnalysis(
     seenReqTitles.add(key);
     requirements.push({ id: `req-${reqCounter++}`, ...item });
   };
+
+  const kind = detectProjectKind(lower);
+  const surface = kind === "mobile app" ? "app" : kind === "web app" ? "application" : kind === "online store" ? "store" : "website";
+
+  /** The whole sentence a keyword sits in, verbatim, so a bare word is never the only proof. */
+  const sentenceEvidence = (keyword: string): { evidence: string | null; sentence: string | undefined } => {
+    const sentence = sentences.find((sn) => sn.toLowerCase().includes(keyword.toLowerCase()));
+    const evidence = sentence
+      ? findExactEvidenceSubstring(requestText, sentence.length > 300 ? sentence.slice(0, 300) : sentence)
+      : findExactEvidenceSubstring(requestText, keyword);
+    return { evidence, sentence };
+  };
+  const isTentative = (sentence: string | undefined) =>
+    sentence ? HYPOTHETICAL_RE.test(sentence) || NEGATION_RE.test(sentence) : false;
 
   // 1. Detect project type & domain
   const projectTypeMatch = requestText.match(
@@ -93,11 +131,12 @@ export function runFallbackAnalysis(
       });
     }
   } else {
-    const firstSentence = sentences[0] ?? requestText.slice(0, 80);
-    projectTitle =
-      firstSentence.length > 55
-        ? `${firstSentence.slice(0, 52).trim()}...`
-        : firstSentence;
+    // Skip a bare greeting line ("Hi team,") when picking the sentence to title from.
+    const firstSentence =
+      sentences.find((sentence) => sentence.replace(GREETING_RE, "").trim().split(/\s+/).length >= 3) ??
+      sentences[0] ??
+      requestText.slice(0, 80);
+    projectTitle = titleFromText(firstSentence);
   }
 
   // 2. Detect explicit pages / screens
@@ -107,16 +146,15 @@ export function runFallbackAnalysis(
     ),
   ];
   for (const m of pageMatches) {
-    const exact = findExactEvidenceSubstring(requestText, m[0]);
-    const sentence = sentences.find((s) =>
-      s.toLowerCase().includes(m[0].toLowerCase())
-    );
-    const isHypothetical = sentence ? HYPOTHETICAL_RE.test(sentence) : false;
+    // "Internal dashboard" as the project type already covers a "dashboard" page.
+    if (requirements.some((r) => r.category === "Project type" && r.title.toLowerCase().includes(m[1].toLowerCase()))) continue;
+    const { evidence: exact, sentence } = sentenceEvidence(m[0]);
+    const isHypothetical = isTentative(sentence);
     const label = capitalize(m[1].toLowerCase());
 
     addRequirement({
       title: label,
-      description: `Include a ${m[1].toLowerCase()} in the application.`,
+      description: `Include a ${m[1].toLowerCase()} in the ${surface}.`,
       category: "Pages or screens",
       status: isHypothetical ? "unclear" : "confirmed",
       evidence: exact,
@@ -184,9 +222,8 @@ export function runFallbackAnalysis(
   for (const fp of featurePatterns) {
     const match = requestText.match(fp.regex);
     if (match) {
-      const exact = findExactEvidenceSubstring(requestText, match[0]);
-      const sentence = sentences.find((s) => fp.regex.test(s));
-      const isHypothetical = sentence ? HYPOTHETICAL_RE.test(sentence) : false;
+      const { evidence: exact, sentence } = sentenceEvidence(match[0]);
+      const isHypothetical = isTentative(sentence);
 
       addRequirement({
         title: fp.title,
@@ -249,9 +286,22 @@ export function runFallbackAnalysis(
   }
 
   // 5. Detect explicit deadlines vs vague urgency
-  const explicitDateMatch = requestText.match(
-    /\b(?:by|before|deadline(?:\s+is)?|launch(?:\s+on)?)\s+((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:,?\s+\d{4})?|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d+\s+(?:days?|weeks?|months?))\b/i
-  );
+  const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+  const DATE_PATTERNS = [
+    // "by March 15", "before 15 March 2027", "deadline is 03/15", "launch on 2027-03-15", "by end of Q3"
+    new RegExp(
+      "\\b(?:by|before|deadline(?:\\s+is)?|launch(?:\\s+on|\\s+by)?|go[- ]live(?:\\s+(?:on|by))?|due(?:\\s+(?:on|by))?|ready\\s+by)\\s+(?:the\\s+)?(?:" +
+        `${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH}(?:\\s+\\d{4})?|${MONTH}\\s+\\d{4}|` +
+        "\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?|(?:end\\s+of\\s+)?q[1-4](?:\\s+\\d{4})?|" +
+        `end\\s+of\\s+(?:${MONTH}|the\\s+(?:month|quarter|year))|\\d+\\s+(?:days?|weeks?|months?))`,
+      "i"
+    ),
+    // "within 6 weeks", "in 3 months"
+    /\b(?:within|in)\s+(?:the\s+next\s+)?\d+\s+(?:days?|weeks?|months?)\b/i,
+    // "in Q3", "for Q2 2027"
+    /\b(?:in|for|during)\s+q[1-4](?:\s+\d{4})?\b/i,
+  ];
+  const explicitDateMatch = DATE_PATTERNS.map((re) => requestText.match(re)).find(Boolean) ?? null;
   const confirmedTimeline = explicitDateMatch
     ? findExactEvidenceSubstring(requestText, explicitDateMatch[0])
     : null;
@@ -268,42 +318,73 @@ export function runFallbackAnalysis(
     });
   }
 
-  // 6. Detect explicit budget
+  // 6. Detect explicit budget. A figure hedged as "flexible", "around" or "TBD" is not a confirmed budget.
   const budgetMatch = requestText.match(
-    /(?:[$£€]\s?\d[\d,]*(?:\.\d{2})?|\b\d[\d,]*\s?(?:usd|eur|gbp|dollars)\b)/i
+    /(?:[$£€₹]\s?\d[\d,]*(?:\.\d+)?\s?(?:k|m|lakh|lakhs|crore)?\b|\b\d[\d,]*(?:\.\d+)?\s?(?:usd|eur|gbp|inr|dollars|euros|pounds|rupees|lakh|lakhs|crore)\b)/i
   );
+  const BUDGET_HEDGE_RE = /\b(?:flexible|negotiable|tbd|to\s+be\s+(?:decided|confirmed)|around|approx(?:imately)?|roughly|about|ballpark|open|depends|not\s+sure|maybe|or\s+so|ish)\b/i;
+  const budgetWithoutFigure = !budgetMatch && /\bbudget\b/i.test(requestText);
+  let budgetHedged = false;
   if (budgetMatch) {
+    const { evidence: budgetSentenceEvidence, sentence: budgetSentence } = sentenceEvidence(budgetMatch[0]);
     const exact = findExactEvidenceSubstring(requestText, budgetMatch[0]);
+    budgetHedged = budgetSentence ? BUDGET_HEDGE_RE.test(budgetSentence) : false;
     addRequirement({
-      title: "Stated budget",
-      description: `Client mentioned budget figure: ${exact ?? budgetMatch[0]}.`,
+      title: budgetHedged ? "Approximate budget" : "Stated budget",
+      description: `Client mentioned budget figure: ${exact ?? budgetMatch[0]}${budgetHedged ? " (described as approximate or flexible)" : ""}.`,
       category: "Budget",
-      status: "confirmed",
-      evidence: exact,
-      reason: "Explicit budget figure provided.",
+      status: budgetHedged ? "unclear" : "confirmed",
+      evidence: budgetSentenceEvidence ?? exact,
+      reason: budgetHedged
+        ? "A figure was given but hedged; confirm the actual ceiling before estimating."
+        : "Explicit budget figure provided.",
       priority: "high",
     });
-    confirmedConstraints.push(`Budget constraint: ${exact ?? budgetMatch[0]}`);
+    if (!budgetHedged) confirmedConstraints.push(`Budget constraint: ${exact ?? budgetMatch[0]}`);
+  } else if (budgetWithoutFigure) {
+    const { evidence, sentence } = sentenceEvidence("budget");
+    addRequirement({
+      title: "Budget not specified",
+      description:
+        sentence && BUDGET_HEDGE_RE.test(sentence)
+          ? "The client called the budget flexible or open but gave no figure."
+          : "The client mentioned a budget but gave no figure.",
+      category: "Budget",
+      status: "unclear",
+      evidence,
+      reason: "No amount was stated; a range is needed before estimating.",
+      priority: "medium",
+    });
   }
 
   // 7. Detect explicit technical constraints
   const techMatches = [
     ...requestText.matchAll(
-      /\b(wordpress|shopify|webflow|next\.?js|react|mobile[- ]responsive|responsive\s+design|seo|wcag|gdpr)\b/gi
+      /\b(wordpress|shopify|webflow|wix|squarespace|next\.?js|react\s+native|react|flutter|mobile[- ]responsive|responsive\s+design|seo|wcag|gdpr|hipaa|soc\s?2|iso\s?27001|pci(?:[- ]dss)?|sap|salesforce|hubspot|okta|azure\s+ad|entra\s+id|snowflake|bigquery|power\s?bi|tableau|zendesk|jira|slack|microsoft\s+teams|sharepoint|aws|azure|google\s+cloud|gcp|firebase|postgres(?:ql)?|mysql|mongodb|stripe|razorpay|paypal|quickbooks|xero)\b/gi
     ),
   ];
+  const seenTech = new Set<string>();
   for (const tm of techMatches) {
-    const exact = findExactEvidenceSubstring(requestText, tm[0]);
+    const name = tm[1].replace(/\s+/g, " ");
+    if (seenTech.has(name.toLowerCase())) continue;
+    seenTech.add(name.toLowerCase());
+    const { evidence: exact, sentence } = sentenceEvidence(tm[0]);
+    const tentative = isTentative(sentence);
     addRequirement({
-      title: `Technical requirement: ${tm[1]}`,
-      description: `Client explicitly mentioned ${tm[1]}.`,
+      title: `Named system or standard: ${name}`,
+      description: tentative
+        ? `${name} is mentioned, but not as a firm requirement; confirm how it's involved.`
+        : `Work with ${name} as described by the client; confirm the exact integration or compliance scope.`,
       category: "Technical constraints",
-      status: "confirmed",
+      // Naming a system says it's involved, not what to build with it.
+      status: tentative ? "unclear" : "confirmed",
       evidence: exact,
-      reason: "Explicitly specified technical platform or constraint.",
+      reason: tentative
+        ? "Mentioned conditionally or in a negative sentence."
+        : "The client named this platform, system or standard.",
       priority: "medium",
     });
-    confirmedConstraints.push(`Technical: ${tm[1]}`);
+    if (!tentative) confirmedConstraints.push(`Uses or must comply with: ${name}`);
   }
 
   // 8. Detect vague expressions (Ambiguity & Scope Gap Analysis)
@@ -363,7 +444,7 @@ export function runFallbackAnalysis(
       id: `missing-${missingInfo.length + 1}`,
       field: "Exact deadline & milestones",
       reason:
-        "Without a concrete target date, it is impossible to plan sprint capacity or confirm feasibility.",
+        "Without a concrete target date, the work can't be planned or checked for feasibility.",
       question:
         "What is your target launch date, and are there interim milestones (e.g., design approval) we should hit?",
       priority: "high",
@@ -397,11 +478,13 @@ export function runFallbackAnalysis(
   if (pageMatches.length === 0) {
     missingInfo.push({
       id: `missing-${missingInfo.length + 1}`,
-      field: "Page count & site structure",
+      field: kind === "website" || kind === "online store" ? "Page count & site structure" : "Screens & main user flows",
       reason:
         "The number of unique pages or screens is a primary driver of design and development effort.",
       question:
-        "How many pages or screens are needed in total, and what should each one contain?",
+        kind === "website" || kind === "online store"
+          ? "How many pages are needed in total, and what should each one contain?"
+          : `Which screens or main user flows should the ${surface} have in the first version?`,
       priority: "high",
     });
   }
@@ -417,7 +500,9 @@ export function runFallbackAnalysis(
       reason:
         "Unclear ownership of domain, hosting, and deployment can delay launch and create unexpected costs.",
       question:
-        "Do you already have a domain and hosting provider, or should we handle deployment and hosting setup?",
+        kind === "mobile app"
+          ? "Who will own the App Store / Play Store accounts and the backend hosting: you, or should we set them up?"
+          : "Do you already have a domain and hosting provider, or should we handle deployment and hosting setup?",
       priority: "medium",
     });
   }
@@ -433,7 +518,7 @@ export function runFallbackAnalysis(
       reason:
         "Copywriting delays are one of the most common causes of project overruns if ownership is not agreed upfront.",
       question:
-        "Who will write and supply the website text copy (headings, descriptions, about text, and legal pages)?",
+        `Who will write and supply the ${surface} text (headings, descriptions, help text and legal pages)?`,
       priority: "high",
     });
   }
@@ -448,15 +533,16 @@ export function runFallbackAnalysis(
     priority: "medium",
   });
 
-  if (!budgetMatch) {
+  if (!budgetMatch || budgetHedged) {
     missingInfo.push({
       id: `missing-${missingInfo.length + 1}`,
       field: "Budget range",
       reason:
         "Knowing the target budget helps align technical choices and scope priorities before estimating.",
-      question:
-        "Do you have an approximate budget range in mind for this initial version?",
-      priority: "low",
+      question: budgetMatch
+        ? "You mentioned a budget figure. Is that a firm ceiling, or a starting point we can adjust with scope?"
+        : "Do you have an approximate budget range in mind for this initial version?",
+      priority: budgetWithoutFigure ? "medium" : "low",
     });
   }
 
@@ -476,14 +562,8 @@ export function runFallbackAnalysis(
     });
   }
 
-  const confirmedReqCount = requirements.filter(
-    (r) => r.status === "confirmed"
-  ).length;
-
-  const projectSummary =
-    confirmedReqCount > 0
-      ? `Client requested ${projectTitle.toLowerCase()} with ${confirmedReqCount} confirmed requirement(s), ${ambiguities.length} ambiguous expression(s), and ${missingInfo.length} open decision(s) requiring clarification.`
-      : `Vague initial request ("${projectTitle}") with no concrete confirmed deliverables yet; ${missingInfo.length} critical decision(s) must be clarified before scoping.`;
+  // Placeholder; rewritten below from the validated counts so the numbers always match the result.
+  const projectSummary = `Client request: ${projectTitle}.`;
 
   const raw: RawAIAnalysisResponse = {
     project_title: projectTitle,
@@ -507,9 +587,24 @@ export function runFallbackAnalysis(
     next_actions: [],
   };
 
-  return validateAndBuildAnalysisResult(raw, requestText, {
+  const result = validateAndBuildAnalysisResult(raw, requestText, {
     analysisMode: "fallback",
     providerLabel: "Heuristic Fallback Analyzer (Offline Mode)",
     fallbackReason,
   });
+  const { confirmedCount, unclearCount } = result.summary;
+  const openQuestions = result.clarificationQuestions.length;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const summaryText =
+    confirmedCount > 0
+      ? `${projectTitle}: ${plural(confirmedCount, "confirmed requirement")}, ${plural(unclearCount, "item")} to clarify, and ${plural(openQuestions, "open question")} for the client.`
+      : `${projectTitle}: the request is still general, with no confirmed requirements yet. ${plural(openQuestions, "question")} should be answered before scoping.`;
+  return {
+    ...result,
+    projectSummary: summaryText,
+    brief: {
+      ...result.brief,
+      projectOverview: { ...result.brief.projectOverview, value: summaryText, originalValue: summaryText },
+    },
+  };
 }

@@ -93,12 +93,21 @@ export function ProjectSummary({
               {analysis.projectTitle}
             </h2>
             <p className="mt-2 text-[15px] leading-relaxed text-graphite">{analysis.projectSummary}</p>
-            {analysis.analysisMode === "fallback" && (
+            {analysis.analysisMode === "fallback" ? (
               <p className="mt-3 rounded-[var(--radius-control)] bg-unclear-wash px-3 py-2 text-[13px] text-ink">
-                Rule-based analysis ran{analysis.fallbackReason ? ` (${analysis.fallbackReason})` : ""}. Results are
-                simpler than an AI analysis.
+                Rule-based analysis (no AI). {analysis.fallbackReason ?? "Results are simpler than an AI analysis."}
+              </p>
+            ) : (
+              <p className="mt-3 text-[13px] text-graphite">
+                Analyzed with AI{analysis.model ? ` (${analysis.model})` : analysis.providerLabel ? ` (${analysis.providerLabel})` : ""}.
+                Every confirmed item is checked against the client&apos;s exact words.
               </p>
             )}
+            {analysis.inputWarnings?.map((warning) => (
+              <p key={warning} className="mt-3 rounded-[var(--radius-control)] bg-unclear-wash px-3 py-2 text-[13px] text-ink">
+                {warning}
+              </p>
+            ))}
           </div>
           <div className="w-full shrink-0 lg:w-64">
             <p className="flex items-baseline justify-between text-[14px] text-graphite">

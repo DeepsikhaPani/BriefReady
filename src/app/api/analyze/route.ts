@@ -8,6 +8,7 @@ import {
   getRateLimiterStore,
 } from "@/lib/security/rate-limiter";
 import { logSecOpsEvent } from "@/lib/security/logger";
+import { detectNonProjectInput } from "@/lib/analysis/input-quality";
 
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
@@ -28,18 +29,29 @@ export async function POST(request: NextRequest) {
       errorCategory: "unsupported_media_type",
     });
     return NextResponse.json(
-      { error: "Content-Type must be application/json." },
+      { error: "Content-Type must be application/json.", code: "UNSUPPORTED_MEDIA_TYPE" },
       { status: 415 }
     );
   }
 
-  // 2. Enforce MAX_REQUEST_BYTES before parsing JSON
+  // 2. Enforce MAX_REQUEST_BYTES before parsing JSON (cheap header check first)
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > secOps.maxRequestBytes) {
+    await store.recordMetric("rejected");
+    return NextResponse.json(
+      {
+        error: `The request is too large (over ${Math.floor(secOps.maxRequestBytes / 1024)} KB). Shorten the client's message and try again.`,
+        code: "PAYLOAD_TOO_LARGE",
+      },
+      { status: 413 }
+    );
+  }
   let rawBodyText: string;
   try {
     rawBodyText = await request.text();
   } catch {
     return NextResponse.json(
-      { error: "Unable to read request body." },
+      { error: "Unable to read request body.", code: "INVALID_BODY" },
       { status: 400 }
     );
   }
@@ -56,7 +68,8 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json(
       {
-        error: `Request body exceeds maximum allowed size (${secOps.maxRequestBytes} bytes).`,
+        error: `The request is too large (over ${Math.floor(secOps.maxRequestBytes / 1024)} KB). Shorten the client's message and try again.`,
+        code: "PAYLOAD_TOO_LARGE",
       },
       { status: 413 }
     );
@@ -68,7 +81,7 @@ export async function POST(request: NextRequest) {
   } catch {
     await store.recordMetric("rejected");
     return NextResponse.json(
-      { error: "Invalid JSON payload. Please send a valid request body." },
+      { error: "Invalid JSON payload. Please send a valid request body.", code: "INVALID_JSON" },
       { status: 400 }
     );
   }
@@ -77,9 +90,19 @@ export async function POST(request: NextRequest) {
   const parsed = AnalyzeRequestSchema.safeParse(body);
   if (!parsed.success) {
     await store.recordMetric("rejected");
-    const firstIssue =
-      parsed.error.issues[0]?.message ?? "Invalid project request input.";
-    return NextResponse.json({ error: firstIssue }, { status: 400 });
+    const firstIssue = parsed.error.issues[0];
+    // Zod's own wording ("expected string, received undefined") is for developers, not people.
+    const message =
+      firstIssue && firstIssue.code === "custom"
+        ? firstIssue.message
+        : "Send a JSON body like {\"requestText\": \"…the client's message…\"}.";
+    return NextResponse.json({ error: message, code: "INVALID_INPUT" }, { status: 400 });
+  }
+
+  const notARequest = detectNonProjectInput(parsed.data.requestText);
+  if (notARequest) {
+    await store.recordMetric("rejected");
+    return NextResponse.json({ error: notARequest, code: "NOT_A_REQUEST" }, { status: 422 });
   }
 
   // 4. Enforce server-side rate limit & concurrency lock
@@ -98,15 +121,9 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json(
       {
-        error: {
-          code:
-            rl.reason === "store_error"
-              ? "RATE_LIMIT_UNAVAILABLE"
-              : "RATE_LIMIT_EXCEEDED",
-          message:
-            rl.message ?? "Too many analysis requests. Please try again shortly.",
-          retryAfter: rl.retryAfterSeconds,
-        },
+        error: rl.message ?? "Too many analysis requests. Please try again shortly.",
+        code: rl.reason === "store_error" ? "RATE_LIMIT_UNAVAILABLE" : "RATE_LIMIT_EXCEEDED",
+        retryAfter: rl.retryAfterSeconds,
       },
       {
         status,
@@ -141,6 +158,7 @@ export async function POST(request: NextRequest) {
       {
         error:
           "An unexpected error occurred while analysing your request. Please try again.",
+        code: "INTERNAL_ERROR",
       },
       { status: 500 }
     );

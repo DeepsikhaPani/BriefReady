@@ -137,29 +137,60 @@ function linkQuestion(
   return scored.slice(0, 2).map((s) => s.id);
 }
 
-/** Typical answers, offered as quick picks. They are suggestions, never decisions. */
+/** Quick-pick answers per topic. Each topic lists the words that point to it, most specific first. */
+const ANSWER_TOPICS: Array<{ match: RegExp; options: string[] }> = [
+  // Acceptance / sign-off questions mention dates too, so they must win over the timeline topic.
+  {
+    match: /\b(acceptance|sign[- ]?off|approve|approval|done|definition of done|success criteria|test(ed|ing)?|uat)\b/g,
+    options: ["A checklist we agree on up front", "Our team tests and signs off", "Measured targets (e.g. speed, uptime)"],
+  },
+  { match: /\b(budget|costs?|spend|price range|pricing)\b/g, options: ["Under $3,000", "$3,000–$10,000", "$10,000+", "Need a quote first"] },
+  { match: /\b(pay|payments?|checkout|card|billing)\b/g, options: ["Online card payments", "Pay on pickup or delivery", "Both", "Not needed yet"] },
+  { match: /\b(app stores?|play store|google play|mdm|distribut\w*|testflight)\b/g, options: ["Public App Store and Google Play", "Private or enterprise distribution (MDM)", "Not sure yet"] },
+  { match: /\b(host\w*|domain|server|deploy\w*|cloud|region)\b/g, options: ["We have hosting and a domain", "Please set it all up", "Not sure yet"] },
+  { match: /\b(log ?in|accounts?|sign ?up|auth\w*|register|sso|roles?|permissions?)\b/g, options: ["No accounts needed", "Customer accounts", "Admin login only", "Single sign-on with our identity provider"] },
+  { match: /\b(copy|text|content|photos?|images?|logo|write|wording|assets?)\b/g, options: ["We will provide it", "Please create it", "A mix of both"] },
+  { match: /\b(style|look|design|modern|reference|inspiration|brand|colou?rs?|examples?)\b/g, options: ["I'll send 2–3 reference sites", "We have brand guidelines", "Open to your suggestions"] },
+  { match: /\b(update|maintain|maintenance|manage|edit|support)\b/g, options: ["We'll update it ourselves", "Ongoing support from you", "Rarely changes"] },
+  { match: /\b(mobile|phone|ios|android|device|responsive|tablet)\b/g, options: ["Mobile and desktop", "Mostly mobile", "Desktop first"] },
+  { match: /\b(languages?|translat\w*|locali[sz]\w*)\b/g, options: ["One language", "Two or more languages"] },
+  { match: /\b(integrat\w*|api|sync|connect|import|export|sap|salesforce|okta|snowflake|crm|erp)\b/g, options: ["Read-only access is enough", "Two-way sync needed", "Manual export/import for now"] },
+  { match: /\b(deadline|launch|go[- ]live|live|date|timeline|timeframe|ready by|q[1-4])\b/g, options: ["Within 4 weeks", "1–2 months", "2–3 months", "No fixed date"] },
+];
+
+/**
+ * Typical answers, offered as quick picks. They are suggestions, never decisions.
+ * Picks the topic with the most matching words, so "When will you send the photos?" gets
+ * content options, not dates.
+ */
 export function suggestAnswerOptions(question: string): string[] {
   const q = question.toLowerCase();
-  if (/\b(deadline|launch|live|date|timeline|timeframe|when)\b/.test(q))
-    return ["Within 4 weeks", "1–2 months", "2–3 months", "No fixed date"];
-  if (/\b(budget|costs?|spend|price range)\b/.test(q))
-    return ["Under $3,000", "$3,000–$10,000", "$10,000+", "Need a quote first"];
-  if (/\b(pay|payments?|checkout|card)\b/.test(q))
-    return ["Online card payments", "Pay on pickup or delivery", "Both", "Not needed yet"];
-  if (/\b(log ?in|accounts?|sign ?up|auth|register)\b/.test(q))
-    return ["No accounts needed", "Customer accounts", "Admin login only"];
-  if (/\bhost|domain|server|deploy\b/.test(q))
-    return ["We have hosting and a domain", "Please set it all up", "Not sure yet"];
-  if (/\b(copy|text|content|photos?|images?|logo|write)\b/.test(q))
-    return ["We will provide it", "Please create it", "A mix of both"];
-  if (/\b(style|look|design|modern|reference|inspiration|brand|colou?rs?)\b/.test(q))
-    return ["I'll send 2–3 reference sites", "We have brand guidelines", "Open to your suggestions"];
-  if (/\b(update|maintain|maintenance|manage|edit)\b/.test(q))
-    return ["We'll update it ourselves", "Ongoing support from you", "Rarely changes"];
-  if (/\b(mobile|phone|ios|android|device|responsive)\b/.test(q))
-    return ["Mobile and desktop", "Mostly mobile", "Desktop first"];
-  if (/\b(languages?|translat)\b/.test(q)) return ["One language", "Two or more languages"];
-  return [];
+  let best: { score: number; options: string[] } = { score: 0, options: [] };
+  for (const topic of ANSWER_TOPICS) {
+    const score = q.match(topic.match)?.length ?? 0;
+    if (score > best.score) best = { score, options: topic.options };
+  }
+  return best.options;
+}
+
+/** Whether model-provided options plausibly answer the question (e.g. dates for a date question). */
+function optionsFitQuestion(question: string, options: string[]): boolean {
+  const looksLikeDates = options.filter((o) => /\b(week|month|day|q[1-4]|20\d\d|date)\b/i.test(o)).length >= Math.ceil(options.length / 2);
+  if (!looksLikeDates) return true;
+  return /\b(when|deadline|launch|live|date|timeline|timeframe|ready|how long|duration|q[1-4]|by)\b/i.test(question);
+}
+
+/**
+ * Not everything can be urgent. Keep at most `maxHigh` questions at high priority (the first
+ * ones, which come from blocking gaps), and move the rest to medium.
+ */
+export function balanceQuestionPriorities(questions: ClarificationQuestion[], maxHigh = 3): ClarificationQuestion[] {
+  let highs = 0;
+  return questions.map((q) => {
+    if (q.priority !== "high") return q;
+    highs++;
+    return highs > maxHigh ? { ...q, priority: "medium" as const } : q;
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -446,10 +477,36 @@ const QUESTION_STOPWORDS = new Set([
   "will", "would", "should", "could", "does", "have", "with", "and", "are", "any", "there", "need",
   "want", "like", "project", "website", "site", "please", "about", "into", "from", "them", "they",
   "can", "our", "its", "it's", "set", "up", "do", "is", "a", "an", "of", "to", "or", "in", "on", "be",
+  "many", "much", "new", "main", "unique", "include", "including", "specific", "exact", "exactly", "all",
+  "total", "currently", "plan", "planning", "expect", "expected", "mind", "have", "has", "there",
 ]);
 
 /** Topics a client should only ever be asked about once. */
-const SINGLE_TOPICS = [/\b(budget|cost|spend)\b/i, /\b(hosting|domain)\b/i, /\b(payments?|stripe|paypal)\b/i];
+const SINGLE_TOPICS = [
+  /\b(budget|cost|spend)\b/i,
+  /\b(hosting|domain name)\b/i,
+  /\b(payments?|stripe|paypal)\b/i,
+  /\b(launch date|launch target|target launch|go[- ]live|deadline|target date|launch by|live by|q[1-4])\b/i,
+  /\b(reference sites?|design examples?|inspiration|sites? you like|examples? of (?:sites|designs|apps))\b/i,
+  /\b(?:ai|artificial intelligence|machine learning)\s+(?:features?|capabilit\w*|functionality)\b/i,
+];
+
+/** Two-letter terms that carry meaning in a question. */
+const SHORT_TERMS = new Set(["ai", "ui", "ux", "qa", "ml", "hr", "id"]);
+
+/** Folds simple word forms together so "features"/"feature" and "integrating"/"integration" match. */
+function stem(word: string): string {
+  return word.replace(/(ations?|ing|ed|es|s)$/, "") || word;
+}
+
+function questionTokenList(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => (t.length > 2 || SHORT_TERMS.has(t)) && !QUESTION_STOPWORDS.has(t))
+    .map(stem);
+}
 
 function questionTokens(text: string): Set<string> {
   return new Set(
@@ -457,7 +514,8 @@ function questionTokens(text: string): Set<string> {
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ")
       .split(/\s+/)
-      .filter((t) => t.length > 2 && !QUESTION_STOPWORDS.has(t))
+      .filter((t) => (t.length > 2 || SHORT_TERMS.has(t)) && !QUESTION_STOPWORDS.has(t))
+      .map(stem)
   );
 }
 
@@ -468,7 +526,15 @@ export function isSameQuestion(a: string, b: string): boolean {
   if (ta.size === 0 || tb.size === 0) return false;
   let shared = 0;
   for (const t of ta) if (tb.has(t)) shared++;
-  return shared / (ta.size + tb.size - shared) >= 0.5;
+  if (shared / (ta.size + tb.size - shared) >= 0.5) return true;
+  // A short question fully contained in a longer one ("Which AI features?" vs "Which AI features
+  // should the app have at launch?") is the same question.
+  if (Math.min(ta.size, tb.size) >= 2 && shared / Math.min(ta.size, tb.size) >= 0.8) return true;
+  // Same opening subject ("How should data conflicts be resolved…" / "…be handled…") and a good
+  // share of the rest: the same question worded twice.
+  const la = questionTokenList(a);
+  const lb = questionTokenList(b);
+  return la.length >= 2 && lb.length >= 2 && la[0] === lb[0] && la[1] === lb[1] && shared / Math.min(ta.size, tb.size) >= 0.5;
 }
 
 /**
@@ -505,9 +571,9 @@ export function dedupeQuestions(result: AnalysisResult): AnalysisResult {
 
 export function enrichAnalysis(input: AnalysisResult): AnalysisResult {
   const result = dedupeQuestions(input);
-  const clarificationQuestions = result.clarificationQuestions.map((q) => {
+  const clarificationQuestions = balanceQuestionPriorities(result.clarificationQuestions).map((q) => {
     const answerOptions =
-      q.answerOptions && q.answerOptions.length >= 2
+      q.answerOptions && q.answerOptions.length >= 2 && optionsFitQuestion(q.question, q.answerOptions)
         ? q.answerOptions.slice(0, 4)
         : suggestAnswerOptions(q.question);
     return {
@@ -517,7 +583,14 @@ export function enrichAnalysis(input: AnalysisResult): AnalysisResult {
     };
   });
 
-  const withQuestions = { ...result, clarificationQuestions };
+  const withQuestions = {
+    ...result,
+    clarificationQuestions,
+    summary: {
+      ...result.summary,
+      highPriorityQuestionsCount: clarificationQuestions.filter((q) => q.priority === "high").length,
+    },
+  };
   const keyFacts = checkKeyFacts(withQuestions);
   const risks =
     result.risks && result.risks.length > 0

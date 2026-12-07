@@ -25,17 +25,55 @@ const PRIORITY_ORDER: Record<PriorityLevel, number> = {
   low: 2,
 };
 
+const QUOTE_FOLDS: Record<string, string> = {
+  "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'", "\u2032": "'",
+  "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2033": '"',
+  "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u2026": "...",
+};
+
 /**
- * Finds an exact substring match in `originalRequest` for `candidate`.
- * Returns the exact slice from `originalRequest` (preserving original casing),
- * or `null` if no match exists. Never fabricates or alters text.
+ * Lower-cases, folds smart quotes/dashes and collapses whitespace (incl. NBSP), keeping a map
+ * back to the original offsets so the returned quote is always the client's exact text.
+ */
+function normalizeWithMap(text: string): { text: string; map: number[] } {
+  let out = "";
+  const map: number[] = [];
+  let lastWasSpace = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (/\s/.test(ch)) {
+      if (!lastWasSpace && out.length > 0) {
+        out += " ";
+        map.push(i);
+      }
+      lastWasSpace = true;
+      continue;
+    }
+    lastWasSpace = false;
+    const folded = (QUOTE_FOLDS[ch] ?? ch).toLowerCase();
+    for (const c of folded) {
+      out += c;
+      map.push(i);
+    }
+  }
+  if (out.endsWith(" ")) {
+    out = out.slice(0, -1);
+    map.pop();
+  }
+  return { text: out, map };
+}
+
+/**
+ * Finds `candidate` in `originalRequest` and returns the exact slice of the original text
+ * (original casing, quotes and spacing), or `null`. Tolerates differences in letter case,
+ * smart quotes and whitespace only. Never fabricates or alters text.
  */
 export function findExactEvidenceSubstring(
   originalRequest: string,
   candidate?: string | null
 ): string | null {
   if (!candidate) return null;
-  const trimmed = candidate.trim();
+  const trimmed = candidate.trim().replace(/^["'\u201c\u2018]+|["'\u201d\u2019]+$/g, "").trim();
   if (trimmed.length < 2) return null;
 
   const exactIndex = originalRequest.indexOf(trimmed);
@@ -43,14 +81,57 @@ export function findExactEvidenceSubstring(
     return originalRequest.slice(exactIndex, exactIndex + trimmed.length);
   }
 
-  const lowerOriginal = originalRequest.toLowerCase();
-  const lowerCandidate = trimmed.toLowerCase();
-  const ciIndex = lowerOriginal.indexOf(lowerCandidate);
-  if (ciIndex !== -1) {
-    return originalRequest.slice(ciIndex, ciIndex + trimmed.length);
-  }
+  const source = normalizeWithMap(originalRequest);
+  const needle = normalizeWithMap(trimmed).text;
+  if (!needle) return null;
+  const at = source.text.indexOf(needle);
+  if (at === -1) return null;
+  const from = source.map[at];
+  const to = source.map[at + needle.length - 1] + 1;
+  return originalRequest.slice(from, to);
+}
 
-  return null;
+const SUPPORT_STOPWORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "our", "your", "you", "are", "was", "will", "need",
+  "needs", "want", "should", "must", "have", "has", "can", "able", "also", "from", "into", "they",
+  "them", "its", "all", "any", "but", "not", "who", "what", "when", "where", "which", "would",
+]);
+
+function supportTokens(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}$%]+/u)
+      .filter((t) => t.length > 2 && !SUPPORT_STOPWORDS.has(t))
+      .map((t) => t.replace(/(ing|ed|es|s)$/, ""))
+  );
+}
+
+/**
+ * A verified quote proves the words exist, not that they back the claim. A quote counts as
+ * support when it has at least two words and shares a meaningful word with the requirement,
+ * or is a long passage (8+ words) on its own. A one-word quote only counts when it is a figure
+ * that also appears in the claim ("$5,000"). Non-Latin quotes, where overlap with an English
+ * title can't be measured, only need to be more than a word or two.
+ */
+export function evidenceSupportsClaim(evidence: string | null, claim: string): boolean {
+  if (!evidence) return false;
+  const quote = evidence.trim();
+  const words = quote.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || quote.length < 6) {
+    return /\d/.test(quote) && overlapCount(quote, claim) > 0;
+  }
+  if (!/[a-z]/i.test(quote)) return quote.length >= 6;
+  if (words.length >= 8) return true;
+  return overlapCount(quote, claim) > 0;
+}
+
+function overlapCount(a: string, b: string): number {
+  const ta = supportTokens(a);
+  const tb = supportTokens(b);
+  let n = 0;
+  for (const t of ta) if (tb.has(t)) n++;
+  return n;
 }
 
 const CATEGORY_ALIASES: Record<string, RequirementCategory> = {
@@ -163,6 +244,14 @@ export function validateAndBuildAnalysisResult(
         const note =
           "No exact supporting quotation was found in the original request; reclassified as unclear pending verification.";
         reason = reason ? `${reason} (${note})` : note;
+      } else if (
+        status === "confirmed" &&
+        !evidenceSupportsClaim(matchedEvidence, `${req.title} ${req.description}`)
+      ) {
+        // The quote exists but is too thin to back the requirement on its own ("we", "it").
+        status = "unclear";
+        const note = "The quoted text is too short or unrelated to confirm this on its own; check it with the client.";
+        reason = reason ? `${reason} (${note})` : note;
       }
 
       if (status === "unclear" && !reason) {
@@ -232,7 +321,11 @@ export function validateAndBuildAnalysisResult(
     );
     const evidenceVerified = matchedEvidence !== null;
 
-    if (del.status === "confirmed" && evidenceVerified) {
+    if (
+      del.status === "confirmed" &&
+      evidenceVerified &&
+      evidenceSupportsClaim(matchedEvidence, `${del.title} ${del.description}`)
+    ) {
       confirmedDeliverables.push({
         id: del.id?.trim() || `del-${index + 1}`,
         title: del.title.trim(),

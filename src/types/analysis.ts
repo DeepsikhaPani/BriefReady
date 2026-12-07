@@ -177,6 +177,12 @@ export interface AnalysisResult {
   analysisMode: AnalysisMode;
   providerLabel: string;
   fallbackReason?: string;
+  /** Machine-readable reason for a fallback run (e.g. "overloaded", "timeout", "not_a_request"). */
+  fallbackCode?: string;
+  /** The AI model that produced the result, when analysisMode is "ai". */
+  model?: string;
+  /** Notes about the input itself (e.g. instruction-like text was found and ignored). */
+  inputWarnings?: string[];
   analyzedAt: string;
   originalRequest: string;
   projectTitle: string;

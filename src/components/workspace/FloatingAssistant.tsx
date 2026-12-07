@@ -11,6 +11,7 @@ export type AssistantAction =
   | { type: "answer_question"; questionId: string; answer: string }
   | { type: "record_decision"; text: string }
   | { type: "add_requirement"; title: string; description: string }
+  | { type: "update_requirement"; requirementId: string; title?: string; description: string }
   | { type: "open_section"; section: WorkspaceSection };
 
 interface ChatTurn {
@@ -73,6 +74,10 @@ function describe(action: AssistantAction, analysis: AnalysisResult | null): str
       return `Record decision: ${action.text}`;
     case "add_requirement":
       return `Add requirement: ${action.title}`;
+    case "update_requirement": {
+      const r = analysis?.requirements.find((x) => x.id === action.requirementId);
+      return `Rewrite "${r?.title ?? action.title ?? "requirement"}" as: ${action.description}`;
+    }
     case "open_section":
       return `Open ${SECTION_LABELS[action.section]}`;
   }
@@ -88,7 +93,8 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [readAloud, setReadAloud] = useState(true);
+  // Off by default: speaking replies aloud should be an explicit choice.
+  const [readAloud, setReadAloud] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
 
   const fabRef = useRef<HTMLButtonElement>(null);

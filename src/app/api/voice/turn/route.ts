@@ -9,6 +9,7 @@ import {
   getRateLimiterStore,
 } from "@/lib/security/rate-limiter";
 import { AnalysisResult } from "@/types/analysis";
+import { guardJsonRequest } from "@/lib/security/guard";
 
 const VoiceTurnSchema = z.object({
   utterance: z.string().trim().min(2).max(5000),
@@ -31,49 +32,46 @@ const VoiceTurnSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const store = getRateLimiterStore();
-  const ipHash = getClientIpHash(request);
-
-  const rl = await store.checkAndAcquire(ipHash);
-  if (!rl.allowed) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "RATE_LIMIT_EXCEEDED",
-          message: rl.message ?? "Too many requests.",
-          retryAfter: rl.retryAfterSeconds,
-        },
-      },
-      {
-        status: rl.reason === "store_error" ? 503 : 429,
-        headers: { "Retry-After": String(rl.retryAfterSeconds) },
-      }
-    );
-  }
-
+  const guard = await guardJsonRequest(request, { scope: "voice", maxBytes: 256 * 1024 });
+  if (!guard.ok) return guard.response;
   try {
-    const body = await request.json();
-    const parsed = VoiceTurnSchema.safeParse(body);
+    const parsed = VoiceTurnSchema.safeParse(guard.body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Invalid voice turn input." },
+        { error: parsed.error.issues[0]?.message ?? "Invalid voice turn input.", code: "INVALID_INPUT" },
         { status: 400 }
       );
     }
 
-    const result = await processVoiceTurnContext(
-      parsed.data.utterance,
-      (parsed.data.currentAnalysis as AnalysisResult | null) ?? null,
-      parsed.data.preferences ?? DEFAULT_ASSISTANT_PREFERENCES
-    );
-
-    return NextResponse.json(result, { status: 200 });
+    // Starting a project from voice runs a full analysis, which is charged like /api/analyze.
+    if (!parsed.data.currentAnalysis) {
+      const store = getRateLimiterStore();
+      const ipHash = getClientIpHash(request);
+      const rl = await store.checkAndAcquire(ipHash, "analyze");
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: rl.message ?? "Too many requests.", code: "RATE_LIMIT_EXCEEDED", retryAfter: rl.retryAfterSeconds },
+          { status: rl.reason === "store_error" ? 503 : 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+        );
+      }
+      try {
+        return NextResponse.json(await runTurn(parsed.data), { status: 200 });
+      } finally {
+        await store.releaseConcurrency(ipHash, "analyze");
+      }
+    }
+    return NextResponse.json(await runTurn(parsed.data), { status: 200 });
   } catch {
-    return NextResponse.json(
-      { error: "Failed to process voice turn." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to process voice turn.", code: "INTERNAL_ERROR" }, { status: 500 });
   } finally {
-    await store.releaseConcurrency(ipHash);
+    await guard.release();
   }
+}
+
+function runTurn(data: z.infer<typeof VoiceTurnSchema>) {
+  return processVoiceTurnContext(
+    data.utterance,
+    (data.currentAnalysis as AnalysisResult | null) ?? null,
+    data.preferences ?? DEFAULT_ASSISTANT_PREFERENCES
+  );
 }

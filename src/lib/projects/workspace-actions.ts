@@ -117,7 +117,8 @@ export function answerQuestion(
 export function updateRequirement(
   project: WorkspaceProject,
   reqId: string,
-  patch: Partial<Pick<RequirementItem, "title" | "description" | "status" | "reason">>
+  patch: Partial<Pick<RequirementItem, "title" | "description" | "status" | "reason">>,
+  source: "user" | "ai_assistant" = "user"
 ): WorkspaceProject {
   if (!project.analysis) return project;
   const prev = project.analysis.requirements.find((r) => r.id === reqId);
@@ -138,7 +139,7 @@ export function updateRequirement(
         action: patch.status ? "status_changed" : "modified",
         previousValue: patch.status ? prev.status : prev.description,
         updatedValue: patch.status ?? patch.description ?? patch.title,
-        source: "user",
+        source,
       }),
       ...project.changeHistory,
     ],
