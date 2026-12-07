@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BellRing, Check, ChevronDown, Lightbulb, Pencil, Plus, Trash2 } from "lucide-react";
+import { BellRing, Check, ChevronDown, Lightbulb, Loader2, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import type {
@@ -12,7 +12,8 @@ import type {
   RequirementStatus,
 } from "@/types/analysis";
 import type { ClientRequirementDecision, QuestionStateRecord } from "@/types/project";
-import { EmptyState, QuoteInContext, StatusDot } from "./parts";
+import { countRequirements } from "@/lib/workspace/stages";
+import { EmptyState, QuoteInContext, StatusDot, scrollBehavior } from "./parts";
 
 /** "client": requirements the client asked to change on the review link. */
 export type RequirementFilter = "all" | RequirementStatus | "client";
@@ -39,12 +40,21 @@ interface RequirementsReviewProps {
   onAskAboutNeed: (need: ImpliedNeed) => void;
   onAddNeed: (need: ImpliedNeed) => void;
   onOpenQuestions: (ids: string[]) => void;
+  /** Called when a requirement is opened, hovered or focused, so the source panel can light up its quote. */
+  onActiveChange?: (id: string | null) => void;
 }
 
 const ORDER: Record<RequirementStatus, number> = {
   unclear: 0,
   missing: 1,
   confirmed: 2,
+};
+
+const GROUP_ORDER: RequirementStatus[] = ["unclear", "missing", "confirmed"];
+const GROUP_LABEL: Record<RequirementStatus, string> = {
+  unclear: "Unclear: wanted, but not defined",
+  missing: "Missing: decisions nobody mentioned",
+  confirmed: "Confirmed: clear enough to build",
 };
 
 const FILTERS: Array<{ id: RequirementFilter; label: string }> = [
@@ -70,6 +80,7 @@ export function RequirementsReview({
   onAskAboutNeed,
   onAddNeed,
   onOpenQuestions,
+  onActiveChange,
 }: RequirementsReviewProps) {
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -94,13 +105,12 @@ export function RequirementsReview({
       q.question.toLowerCase().includes(field.toLowerCase()),
     );
 
+  const shared = countRequirements(analysis);
   const counts: Record<RequirementFilter, number> = {
-    all: requirements.length + analysis.missingInformation.length,
-    unclear: requirements.filter((r) => r.status === "unclear").length,
-    missing:
-      analysis.missingInformation.length +
-      requirements.filter((r) => r.status === "missing").length,
-    confirmed: requirements.filter((r) => r.status === "confirmed").length,
+    all: shared.total,
+    unclear: shared.unclear,
+    missing: shared.missing,
+    confirmed: shared.confirmed,
     client: requirements.filter(
       (r) => clientDecisions[r.id]?.decision === "changes_requested",
     ).length,
@@ -237,63 +247,87 @@ export function RequirementsReview({
             No requirements match this filter.
           </EmptyState>
         ) : (
-          <ul
-            key={filter}
-            className="ws-stagger divide-y divide-rule overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-surface"
-          >
-            {visible.map((req, i) => (
-              <RequirementRow
-                key={req.id}
-                index={i}
-                req={req}
-                source={analysis.originalRequest}
-                questions={questionsFor(req.id)}
-                questionStates={questionStates}
-                clientDecision={clientDecisions[req.id]}
-                onMarkChangeHandled={() => onMarkChangeHandled(req.id)}
-                autoOpen={focusId === req.id}
-                onUpdate={(patch) => onUpdate(req.id, patch)}
-                onDelete={() => onDelete(req.id)}
-                onOpenQuestions={onOpenQuestions}
-              />
-            ))}
-            {showMissing &&
-              analysis.missingInformation.map((m, i) => {
-                const q = missingQuestion(m.field, m.question);
-                return (
-                  <li
-                    key={m.id}
-                    style={{ "--i": visible.length + i } as React.CSSProperties}
-                    className="px-4 py-3.5 sm:px-5"
-                  >
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-2.5 text-[15px] font-semibold text-ink">
-                          <StatusDot status="missing" />
-                          {m.field}
-                          <span className="sr-only">(missing)</span>
-                        </p>
-                        <p className="mt-1 pl-[18px] text-[14px] leading-relaxed text-graphite">
-                          {m.reason}
-                        </p>
-                      </div>
-                      {q && (
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          className="self-start text-action sm:ml-4"
-                          onClick={() => onOpenQuestions([q.id])}
-                        >
-                          {questionStates[q.id]?.status === "answered"
-                            ? "See answer"
-                            : "Ask the client"}
+          <div key={filter} className="space-y-5">
+            {GROUP_ORDER.map((status) => {
+              const rows = visible.filter((r) => r.status === status);
+              const missingRows = status === "missing" && showMissing ? analysis.missingInformation : [];
+              if (rows.length === 0 && missingRows.length === 0) return null;
+              const groupCount = rows.length + missingRows.length;
+              const askIds = missingRows
+                .map((m) => missingQuestion(m.field, m.question)?.id)
+                .filter((id): id is string => Boolean(id) && (questionStates[id!]?.status ?? "open") === "open");
+              return (
+                <section key={status} aria-labelledby={`req-group-${status}`}>
+                  {filter !== "client" && (
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h2 id={`req-group-${status}`} className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+                        <StatusDot status={status} />
+                        {GROUP_LABEL[status]}
+                        <span className="font-normal tabular-nums text-graphite">({groupCount})</span>
+                      </h2>
+                      {askIds.length > 1 && (
+                        <Button size="sm" variant="quiet" className="text-action" onClick={() => onOpenQuestions(askIds)}>
+                          Ask about all {askIds.length} missing
                         </Button>
                       )}
                     </div>
-                  </li>
-                );
-              })}
-          </ul>
+                  )}
+                  <ul className="ws-stagger divide-y divide-rule overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-surface">
+                    {rows.map((req, i) => (
+                      <RequirementRow
+                        key={req.id}
+                        index={i}
+                        req={req}
+                        source={analysis.originalRequest}
+                        questions={questionsFor(req.id)}
+                        questionStates={questionStates}
+                        clientDecision={clientDecisions[req.id]}
+                        onMarkChangeHandled={() => onMarkChangeHandled(req.id)}
+                        autoOpen={focusId === req.id}
+                        onUpdate={(patch) => onUpdate(req.id, patch)}
+                        onDelete={() => onDelete(req.id)}
+                        onOpenQuestions={onOpenQuestions}
+                        onActive={() => onActiveChange?.(req.id)}
+                      />
+                    ))}
+                    {missingRows.map((m, i) => {
+                      const q = missingQuestion(m.field, m.question);
+                      return (
+                        <li
+                          key={m.id}
+                          style={{ "--i": rows.length + i } as React.CSSProperties}
+                          className="px-4 py-3.5 sm:px-5"
+                        >
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="flex items-center gap-2.5 text-[15px] font-semibold text-ink">
+                                <StatusDot status="missing" />
+                                {m.field}
+                              </p>
+                              <p className="mt-1 pl-[26px] text-[14px] leading-relaxed text-graphite">
+                                {m.reason}
+                              </p>
+                            </div>
+                            {q && (
+                              <Button
+                                size="sm"
+                                variant="quiet"
+                                className="self-start text-action sm:ml-4"
+                                onClick={() => onOpenQuestions([q.id])}
+                                aria-label={`${questionStates[q.id]?.status === "answered" ? "See answer about" : "Ask the client about"} ${m.field}`}
+                              >
+                                {questionStates[q.id]?.status === "answered" ? "See answer" : "Ask"}
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
         )}
       </section>
 
@@ -348,7 +382,7 @@ export function RequirementsReview({
 }
 
 const inputCls =
-  "h-10 min-w-0 rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 text-[14px] text-ink placeholder:text-graphite/70 focus:border-action focus:ring-3 focus:ring-action-soft focus:outline-none";
+  "h-10 min-w-0 rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 text-[14px] text-ink placeholder:text-graphite focus:border-action focus:ring-3 focus:ring-action-soft focus:outline-none";
 
 function RequirementRow({
   req,
@@ -362,6 +396,7 @@ function RequirementRow({
   onUpdate,
   onDelete,
   onOpenQuestions,
+  onActive,
 }: {
   req: RequirementItem;
   index: number;
@@ -376,12 +411,14 @@ function RequirementRow({
   ) => void;
   onDelete: () => void;
   onOpenQuestions: (ids: string[]) => void;
+  onActive: () => void;
 }) {
   const [open, setOpen] = useState(autoOpen);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(req.title);
   const [desc, setDesc] = useState(req.description);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestNote, setSuggestNote] = useState<string | null>(null);
   const rowRef = useRef<HTMLLIElement>(null);
   const panelId = `req-panel-${req.id}`;
 
@@ -389,16 +426,51 @@ function RequirementRow({
     if (!autoOpen) return;
     const t = setTimeout(() => {
       setOpen(true);
-      rowRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      rowRef.current?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     }, 0);
     return () => clearTimeout(t);
   }, [autoOpen]);
 
-  useEffect(() => {
-    if (!confirmDelete) return;
-    const t = setTimeout(() => setConfirmDelete(false), 3000);
-    return () => clearTimeout(t);
-  }, [confirmDelete]);
+  const startEditing = () => {
+    setTitle(req.title);
+    setDesc(req.description);
+    setSuggestNote(null);
+    setOpen(true);
+    setEditing(true);
+    onActive();
+  };
+
+  const suggestWording = async () => {
+    setSuggesting(true);
+    setSuggestNote(null);
+    try {
+      const res = await fetch("/api/requirements/rewrite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim() || req.title,
+          description: desc.trim() || req.description || req.title,
+          originalStatement: req.evidence ?? undefined,
+          category: req.category,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || typeof json?.suggestion !== "string") {
+        setSuggestNote(typeof json?.error === "string" ? json.error : "Couldn't get a suggestion. Try again.");
+        return;
+      }
+      setDesc(json.suggestion);
+      setSuggestNote(
+        json.mode === "ai"
+          ? "Suggested by AI. Check it before you save."
+          : "AI unavailable, so this is a rule-based suggestion. Check it before you save."
+      );
+    } catch {
+      setSuggestNote("Couldn't reach the server. Try again.");
+    } finally {
+      setSuggesting(false);
+    }
+  };
 
   const openQuestions = questions.filter(
     (q) => (questionStates[q.id]?.status ?? "open") === "open",
@@ -412,63 +484,89 @@ function RequirementRow({
       style={{ "--i": index } as React.CSSProperties}
       className={cn(open && "bg-paper/50")}
     >
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-sunk/60 sm:px-5"
+      <div
+        className="flex items-start gap-1 pr-2 transition-colors hover:bg-sunk/60 sm:pr-3"
+        onMouseEnter={onActive}
+        onFocus={onActive}
       >
-        <StatusDot status={req.status} className="mt-[7px]" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold text-ink">
-            {req.title}
-            <span className="sr-only"> ({req.status})</span>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen((o) => !o);
+            onActive();
+          }}
+          aria-expanded={open}
+          aria-controls={panelId}
+          className="flex min-w-0 flex-1 items-start gap-3 py-3.5 pl-4 text-left sm:pl-5"
+        >
+          <StatusDot status={req.status} className="mt-0.5" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-ink">{req.title}</span>
+            <span
+              className={cn(
+                "mt-0.5 block text-[14px] text-graphite",
+                !open && "line-clamp-1",
+              )}
+            >
+              {req.status === "unclear"
+                ? req.reason || req.description
+                : req.description}
+            </span>
           </span>
-          <span
-            className={cn(
-              "mt-0.5 block text-[14px] text-graphite",
-              !open && "line-clamp-1",
+          <span className="mt-0.5 flex shrink-0 items-center gap-2">
+            {changeOpen && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-unclear-wash px-2 py-0.5 text-[14px] font-semibold text-unclear">
+                <BellRing className="h-3 w-3" aria-hidden="true" />
+                <span className="hidden sm:inline">Client asked for a change</span>
+                <span className="sm:hidden">Change</span>
+              </span>
             )}
+            {clientDecision?.decision === "approved" && (
+              <span className="hidden items-center gap-1 rounded-full bg-confirmed-wash px-2 py-0.5 text-[14px] font-semibold text-confirmed sm:inline-flex">
+                <Check className="h-3 w-3" aria-hidden="true" />
+                Client approved
+              </span>
+            )}
+            {openQuestions.length > 0 && !changeOpen && (
+              <span className="hidden rounded-full bg-unclear-wash px-2 py-0.5 text-[14px] font-semibold text-unclear sm:inline">
+                {openQuestions.length} open question
+                {openQuestions.length === 1 ? "" : "s"}
+              </span>
+            )}
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 text-graphite transition-transform duration-300",
+                open && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+        <div className="mt-2 flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            onClick={startEditing}
+            aria-label={`Edit ${req.title}`}
+            title="Edit"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] text-graphite hover:bg-sunk hover:text-ink focus-visible:outline-2 focus-visible:outline-action"
           >
-            {req.status === "unclear"
-              ? req.reason || req.description
-              : req.description}
-          </span>
-        </span>
-        <span className="mt-0.5 flex shrink-0 items-center gap-2">
-          {changeOpen && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-unclear-wash px-2 py-0.5 text-[12px] font-semibold text-unclear">
-              <BellRing className="h-3 w-3" aria-hidden="true" />
-              <span className="hidden sm:inline">Client asked for a change</span>
-              <span className="sm:hidden">Change</span>
-            </span>
-          )}
-          {clientDecision?.decision === "approved" && (
-            <span className="hidden items-center gap-1 rounded-full bg-confirmed-wash px-2 py-0.5 text-[12px] font-semibold text-confirmed sm:inline-flex">
-              <Check className="h-3 w-3" aria-hidden="true" />
-              Client approved
-            </span>
-          )}
-          {openQuestions.length > 0 && !changeOpen && (
-            <span className="hidden rounded-full bg-unclear-wash px-2 py-0.5 text-[12px] font-semibold text-unclear sm:inline">
-              {openQuestions.length} open question
-              {openQuestions.length === 1 ? "" : "s"}
-            </span>
-          )}
-          <ChevronDown
-            className={cn(
-              "h-4 w-4 text-graphite transition-transform duration-300",
-              open && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
-        </span>
-      </button>
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Remove ${req.title}`}
+            title="Remove (you can undo)"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] text-graphite hover:bg-missing-wash hover:text-missing focus-visible:outline-2 focus-visible:outline-action"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
 
       <div id={panelId} className="expand" data-open={open} inert={!open}>
         <div>
-          <div className="space-y-4 px-4 pb-5 pl-[38px] sm:px-5 sm:pl-[42px]">
+          <div className="space-y-4 px-4 pb-5 pl-[44px] sm:px-5 sm:pl-[48px]">
             {clientDecision?.decision === "changes_requested" && (
               <div
                 className={cn(
@@ -478,7 +576,7 @@ function RequirementRow({
                     : "border-rule bg-paper",
                 )}
               >
-                <p className="text-[13px] font-semibold text-graphite">
+                <p className="text-[14px] font-semibold text-graphite">
                   {changeOpen ? "The client asked for a change" : "Client change, handled"}
                 </p>
                 <p className="font-serif-display mt-1 text-[16px] leading-snug text-ink">
@@ -492,7 +590,7 @@ function RequirementRow({
                 </p>
                 {changeOpen && (
                   <div className="mt-2.5 flex flex-wrap gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+                    <Button size="sm" variant="secondary" onClick={startEditing}>
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       Edit requirement
                     </Button>
@@ -517,7 +615,7 @@ function RequirementRow({
                 }}
               >
                 <label
-                  className="block text-[13px] font-medium text-graphite"
+                  className="block text-[14px] font-medium text-graphite"
                   htmlFor={`t-${req.id}`}
                 >
                   Title
@@ -529,7 +627,7 @@ function RequirementRow({
                   className={cn(inputCls, "w-full")}
                 />
                 <label
-                  className="block text-[13px] font-medium text-graphite"
+                  className="block text-[14px] font-medium text-graphite"
                   htmlFor={`d-${req.id}`}
                 >
                   What must be built
@@ -541,9 +639,22 @@ function RequirementRow({
                   onChange={(e) => setDesc(e.target.value)}
                   className={cn(inputCls, "h-auto w-full py-2 leading-relaxed")}
                 />
-                <div className="flex gap-2">
+                {suggestNote && (
+                  <p role="status" className="text-[14px] text-graphite">
+                    {suggestNote}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
                   <Button type="submit" size="sm">
                     Save
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => void suggestWording()} disabled={suggesting}>
+                    {suggesting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    Suggest clearer wording
                   </Button>
                   <Button
                     size="sm"
@@ -567,13 +678,15 @@ function RequirementRow({
                 )}
                 {req.evidence ? (
                   <div>
-                    <p className="mb-1.5 text-[13px] font-medium text-graphite">
+                    <p className="mb-1.5 text-[14px] font-medium text-graphite">
                       The client wrote
                     </p>
                     <QuoteInContext
                       source={source}
                       quote={req.evidence}
                       status={req.status}
+                      start={req.evidenceStart}
+                      end={req.evidenceEnd}
                     />
                   </div>
                 ) : (
@@ -594,8 +707,8 @@ function RequirementRow({
 
             {questions.length > 0 && (
               <div>
-                <p className="mb-1.5 text-[13px] font-medium text-graphite">
-                  Settled by
+                <p className="mb-1.5 text-[14px] font-medium text-graphite">
+                  Answered by this question
                 </p>
                 <ul className="space-y-1.5">
                   {questions.map((q) => {
@@ -610,7 +723,7 @@ function RequirementRow({
                           {q.question}
                         </button>
                         {st?.status === "answered" && (
-                          <span className="ml-2 text-[13px] text-confirmed">
+                          <span className="ml-2 text-[14px] text-confirmed">
                             Answered: {st.answer}
                           </span>
                         )}
@@ -640,29 +753,6 @@ function RequirementRow({
                     Mark unclear
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  onClick={() => setEditing(true)}
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  className={
-                    confirmDelete
-                      ? "text-missing hover:bg-missing-wash"
-                      : "text-graphite"
-                  }
-                  onClick={() =>
-                    confirmDelete ? onDelete() : setConfirmDelete(true)
-                  }
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {confirmDelete ? "Click again to remove" : "Remove"}
-                </Button>
               </div>
             )}
           </div>

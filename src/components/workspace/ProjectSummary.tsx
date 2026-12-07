@@ -1,5 +1,6 @@
 "use client";
 
+import { countRequirements } from "@/lib/workspace/stages";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -25,6 +26,8 @@ interface ProjectSummaryProps {
   onOpenQuestions: (questionIds: string[]) => void;
   onOpenRequirements: (filter: "unclear" | "missing" | "confirmed") => void;
   onNavigate: (section: WorkspaceSection) => void;
+  /** Re-runs the analysis; shown when the rule-based analyzer was used. Replaces the current results. */
+  onRetryWithAi?: () => void;
 }
 
 const KIND: Record<NextActionKind, { label: string; icon: typeof MessageSquareText }> = {
@@ -49,8 +52,8 @@ export function ProjectSummary({
   onOpenQuestions,
   onOpenRequirements,
   onNavigate,
+  onRetryWithAi,
 }: ProjectSummaryProps) {
-  const { summary } = analysis;
   const questions = analysis.clarificationQuestions;
   const answered = questions.filter((q) => questionStates[q.id]?.status === "answered").length;
   const open = questions.filter((q) => (questionStates[q.id]?.status ?? "open") === "open").length;
@@ -59,25 +62,26 @@ export function ProjectSummary({
   const risks = analysis.risks ?? [];
   const missingFacts = facts.filter((f) => f.status === "not_stated").length;
 
+  const shared = countRequirements(analysis);
   const counts = [
     {
       label: "Confirmed",
       hint: "Clear enough to build",
-      value: summary.confirmedCount,
+      value: shared.confirmed,
       status: "confirmed" as const,
       onClick: () => onOpenRequirements("confirmed"),
     },
     {
       label: "Unclear",
       hint: "Wanted, but not defined",
-      value: summary.unclearCount,
+      value: shared.unclear,
       status: "unclear" as const,
       onClick: () => onOpenRequirements("unclear"),
     },
     {
       label: "Missing",
       hint: "Decisions nobody mentioned",
-      value: analysis.missingInformation.length,
+      value: shared.missing,
       status: "missing" as const,
       onClick: () => onOpenRequirements("missing"),
     },
@@ -94,17 +98,25 @@ export function ProjectSummary({
             </h2>
             <p className="mt-2 text-[15px] leading-relaxed text-graphite">{analysis.projectSummary}</p>
             {analysis.analysisMode === "fallback" ? (
-              <p className="mt-3 rounded-[var(--radius-control)] bg-unclear-wash px-3 py-2 text-[13px] text-ink">
-                Rule-based analysis (no AI). {analysis.fallbackReason ?? "Results are simpler than an AI analysis."}
-              </p>
+              <div className="mt-3 flex flex-col gap-2 rounded-[var(--radius-control)] bg-unclear-wash px-3 py-2.5 text-[14px] text-ink sm:flex-row sm:items-center sm:justify-between">
+                <p>
+                  Rule-based analysis (AI wasn&apos;t available).{" "}
+                  {analysis.fallbackReason ?? "Results are simpler than an AI analysis."}
+                </p>
+                {onRetryWithAi && (
+                  <Button size="sm" variant="secondary" className="shrink-0" onClick={onRetryWithAi}>
+                    Analyze again with AI
+                  </Button>
+                )}
+              </div>
             ) : (
-              <p className="mt-3 text-[13px] text-graphite">
+              <p className="mt-3 text-[14px] text-graphite">
                 Analyzed with AI{analysis.model ? ` (${analysis.model})` : analysis.providerLabel ? ` (${analysis.providerLabel})` : ""}.
                 Every confirmed item is checked against the client&apos;s exact words.
               </p>
             )}
             {analysis.inputWarnings?.map((warning) => (
-              <p key={warning} className="mt-3 rounded-[var(--radius-control)] bg-unclear-wash px-3 py-2 text-[13px] text-ink">
+              <p key={warning} className="mt-3 rounded-[var(--radius-control)] bg-unclear-wash px-3 py-2 text-[14px] text-ink">
                 {warning}
               </p>
             ))}
@@ -142,7 +154,7 @@ export function ProjectSummary({
                     <StatusDot status={c.status} />
                     {c.label}
                   </span>
-                  <span className="mt-0.5 block text-[13px] text-graphite">{c.hint}</span>
+                  <span className="mt-0.5 block text-[14px] text-graphite">{c.hint}</span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="text-[26px] leading-none font-semibold tabular-nums text-ink">{c.value}</span>
@@ -164,7 +176,7 @@ export function ProjectSummary({
             What to do next
           </h2>
           {actions.length > 0 && (
-            <span className="text-[13px] tabular-nums text-graphite">
+            <span className="text-[14px] tabular-nums text-graphite">
               {actions.filter((a) => doneActionIds.includes(a.id)).length} of {actions.length} done
             </span>
           )}
@@ -196,7 +208,7 @@ export function ProjectSummary({
               What you need to quote
             </h2>
             {missingFacts > 0 && (
-              <span className="text-[13px] text-graphite">{missingFacts} not stated by the client</span>
+              <span className="text-[14px] text-graphite">{missingFacts} not stated by the client</span>
             )}
           </div>
           <dl className="divide-y divide-rule rounded-[var(--radius-panel)] border border-rule bg-surface">
@@ -292,13 +304,13 @@ function ActionRow({
               {action.title}
             </span>
             {action.priority === "high" && !done && (
-              <span className="rounded-full bg-missing-wash px-2 py-0.5 text-[12px] font-semibold text-missing">Do first</span>
+              <span className="rounded-full bg-missing-wash px-2 py-0.5 text-[13px] font-semibold text-missing">Do first</span>
             )}
           </p>
           <p className="mt-1 text-[14px] leading-relaxed text-graphite">{action.detail}</p>
           {!done && (
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 text-[13px] text-graphite">
+              <span className="inline-flex items-center gap-1.5 text-[14px] text-graphite">
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {kind.label}
               </span>
@@ -323,7 +335,7 @@ function ActionRow({
             <button
               type="button"
               onClick={onToggle}
-              className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-graphite hover:text-ink"
+              className="mt-2 inline-flex items-center gap-1 text-[14px] font-medium text-graphite hover:text-ink"
             >
               <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
               Undo
@@ -350,7 +362,7 @@ function ActionRow({
                   onChange={(e) => setDecision(e.target.value)}
                   placeholder="e.g. Fixed price, paid 50% upfront"
                   tabIndex={deciding ? 0 : -1}
-                  className="h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 text-[14px] text-ink placeholder:text-graphite/70 focus:border-action focus:ring-3 focus:ring-action-soft focus:outline-none"
+                  className="h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 text-[14px] text-ink placeholder:text-graphite focus:border-action focus:ring-3 focus:ring-action-soft focus:outline-none"
                 />
                 <Button type="submit" size="sm" disabled={!decision.trim()} tabIndex={deciding ? 0 : -1}>
                   Save to brief

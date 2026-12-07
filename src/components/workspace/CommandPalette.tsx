@@ -137,7 +137,7 @@ function CommandPaletteDialog({
             aria-label="Search commands"
             className="w-full bg-transparent text-sm text-ink placeholder:text-graphite focus:outline-none"
           />
-          <kbd className="rounded border border-rule px-1.5 py-0.5 text-[12px] font-mono text-graphite">
+          <kbd className="rounded border border-rule px-1.5 py-0.5 text-[13px] font-mono text-graphite">
             ESC
           </kbd>
         </div>
@@ -148,7 +148,7 @@ function CommandPaletteDialog({
           className="max-h-80 overflow-y-auto p-2"
         >
           {filtered.length === 0 ? (
-            <li className="px-3 py-6 text-center text-xs text-graphite">
+            <li className="px-3 py-6 text-center text-[13px] text-graphite">
               No matching commands found.
             </li>
           ) : (
@@ -175,7 +175,7 @@ function CommandPaletteDialog({
                     <Icon className="h-4 w-4 opacity-80" aria-hidden="true" />
                     <span className="font-medium">{cmd.label}</span>
                   </span>
-                  <span className="text-[12px] font-medium text-graphite">
+                  <span className="text-[13px] font-medium text-graphite">
                     {cmd.category}
                   </span>
                 </li>

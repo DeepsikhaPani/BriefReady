@@ -1,24 +1,54 @@
+import { CircleCheck, CircleDashed, CircleHelp } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { RequirementStatus } from "@/types/analysis";
+import { locateEvidence } from "@/lib/analysis/evidence-spans";
+import { STAGE_LABELS, type Stage } from "@/lib/workspace/stages";
 
-export type WorkspaceSection = "request" | "summary" | "requirements" | "questions" | "deliver";
+export type WorkspaceSection = Stage;
 
-export const SECTION_LABELS: Record<WorkspaceSection, string> = {
-  request: "Request",
-  summary: "Summary",
-  requirements: "Requirements",
-  questions: "Questions",
-  deliver: "Brief & export",
+export const SECTION_LABELS: Record<WorkspaceSection, string> = STAGE_LABELS;
+
+const STATUS_META: Record<RequirementStatus, { label: string; icon: typeof CircleCheck; ink: string; chip: string }> = {
+  confirmed: { label: "Confirmed", icon: CircleCheck, ink: "text-confirmed", chip: "bg-confirmed-wash text-confirmed" },
+  unclear: { label: "Unclear", icon: CircleHelp, ink: "text-unclear", chip: "bg-unclear-wash text-unclear" },
+  missing: { label: "Missing", icon: CircleDashed, ink: "text-missing", chip: "bg-missing-wash text-missing" },
 };
 
-const DOT: Record<RequirementStatus, string> = {
-  confirmed: "bg-confirmed",
-  unclear: "bg-unclear",
-  missing: "bg-missing",
-};
+export function statusLabel(status: RequirementStatus): string {
+  return STATUS_META[status].label;
+}
 
-export function StatusDot({ status, className }: { status: RequirementStatus; className?: string }) {
-  return <span aria-hidden="true" className={cn("inline-block h-2 w-2 shrink-0 rounded-full", DOT[status], className)} />;
+/**
+ * Status as a shape, not only a colour: each status has its own icon, so it reads without
+ * colour vision. Pass `label` to show the word too.
+ */
+export function StatusDot({ status, className, label = false }: { status: RequirementStatus; className?: string; label?: boolean }) {
+  const meta = STATUS_META[status];
+  const Icon = meta.icon;
+  if (label) return <StatusChip status={status} className={className} />;
+  return (
+    <span className={cn("inline-flex shrink-0", meta.ink, className)} title={meta.label}>
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      <span className="sr-only">{meta.label}</span>
+    </span>
+  );
+}
+
+export function StatusChip({ status, className }: { status: RequirementStatus; className?: string }) {
+  const meta = STATUS_META[status];
+  const Icon = meta.icon;
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[14px] font-semibold", meta.chip, className)}>
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {meta.label}
+    </span>
+  );
+}
+
+/** Smooth scrolling only for people who haven't asked the system for less motion. */
+export function scrollBehavior(): ScrollBehavior {
+  if (typeof window === "undefined" || !window.matchMedia) return "auto";
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 }
 
 /**
@@ -29,15 +59,21 @@ export function QuoteInContext({
   source,
   quote,
   status,
+  start,
+  end,
   radius = 90,
 }: {
   source: string;
   quote: string | null;
   status: RequirementStatus;
+  /** Stored position of the quote; used so a repeated phrase shows the right occurrence. */
+  start?: number;
+  end?: number;
   radius?: number;
 }) {
   if (!quote) return null;
-  const idx = source.indexOf(quote);
+  const range = locateEvidence(source, quote, [], { start, end });
+  const idx = range ? range.start : -1;
   if (idx === -1) {
     return (
       <blockquote className="font-serif-display border-l-2 border-rule-strong pl-3 text-[16px] leading-relaxed text-ink">
@@ -45,17 +81,18 @@ export function QuoteInContext({
       </blockquote>
     );
   }
-  const start = Math.max(0, idx - radius);
-  const end = Math.min(source.length, idx + quote.length + radius);
-  const before = source.slice(start, idx);
-  const after = source.slice(idx + quote.length, end);
+  const quoteEnd = range!.end;
+  const from = Math.max(0, idx - radius);
+  const to = Math.min(source.length, quoteEnd + radius);
+  const before = source.slice(from, idx);
+  const after = source.slice(quoteEnd, to);
   return (
     <blockquote className="font-serif-display border-l-2 border-rule-strong pl-3 text-[16px] leading-relaxed text-graphite">
-      {start > 0 && "…"}
+      {from > 0 && "…"}
       {before}
-      <mark className={cn("mark text-ink", `mark-${status}`)}>{quote}</mark>
+      <mark className={cn("mark text-ink", `mark-${status}`)}>{source.slice(idx, quoteEnd)}</mark>
       {after}
-      {end < source.length && "…"}
+      {to < source.length && "…"}
     </blockquote>
   );
 }

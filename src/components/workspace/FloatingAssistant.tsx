@@ -5,14 +5,16 @@ import { ArrowUp, Check, Mic, Sparkles, Square, Volume2, VolumeX, X } from "luci
 import { cn } from "@/lib/cn";
 import type { AnalysisResult, VoiceTurnEntry } from "@/types/analysis";
 import type { WorkspaceProject } from "@/types/project";
-import { SECTION_LABELS, type WorkspaceSection } from "./parts";
+import { STAGE_LABELS, toStage } from "@/lib/workspace/stages";
+import { isSafeToSend, prefillFor } from "@/lib/assistant/follow-ups";
 
 export type AssistantAction =
   | { type: "answer_question"; questionId: string; answer: string }
   | { type: "record_decision"; text: string }
   | { type: "add_requirement"; title: string; description: string }
   | { type: "update_requirement"; requirementId: string; title?: string; description: string }
-  | { type: "open_section"; section: WorkspaceSection };
+  /** The server still speaks the older section names; toStage() maps them. */
+  | { type: "open_section"; section: string };
 
 interface ChatTurn {
   id: string;
@@ -28,8 +30,11 @@ interface FloatingAssistantProps {
   /** Applies an approved action and returns a short confirmation. */
   onApply: (action: AssistantAction) => string;
   onHistoryChange: (history: VoiceTurnEntry[]) => void;
-  /** Lifts the button above the mobile tab bar. */
-  raised?: boolean;
+  /** Docked on the right on desktop, a bottom sheet on phones. The header button controls it. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Element that gets focus back when the panel closes. */
+  returnFocusId?: string;
 }
 
 // Minimal Web Speech typings: the API is not in TypeScript's DOM lib yet.
@@ -56,13 +61,23 @@ function getRecognition(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-const STARTERS_WITH_ANALYSIS = [
-  "What should I do next?",
-  "Which questions matter most?",
-  "What are the biggest risks?",
-  "The client said the budget is $4,000",
+interface Starter {
+  text: string;
+  /** Put this in the box for the user to finish instead of sending it. */
+  prefill?: string;
+}
+const STARTERS_WITH_ANALYSIS: Starter[] = [
+  { text: "What should I do next?" },
+  { text: "Which questions matter most?" },
+  { text: "What are the biggest risks?" },
+  { text: "Tell me what the client said…", prefill: "The client said " },
 ];
-const STARTERS_EMPTY = ["How does BriefReady work?", "What should I paste in?"];
+const STARTERS_EMPTY: Starter[] = [{ text: "How does BriefReady work?" }, { text: "What should I paste in?" }];
+
+/** Stop listening when nobody speaks for this long, so the mic is never left open by accident. */
+const VOICE_IDLE_MS = 8000;
+/** After some speech, a pause this long ends the turn. */
+const VOICE_PAUSE_MS = 2500;
 
 function describe(action: AssistantAction, analysis: AnalysisResult | null): string {
   switch (action.type) {
@@ -79,12 +94,19 @@ function describe(action: AssistantAction, analysis: AnalysisResult | null): str
       return `Rewrite "${r?.title ?? action.title ?? "requirement"}" as: ${action.description}`;
     }
     case "open_section":
-      return `Open ${SECTION_LABELS[action.section]}`;
+      return `Open ${STAGE_LABELS[toStage(action.section) ?? "review"]}`;
   }
 }
 
-export function FloatingAssistant({ project, analysis, onApply, onHistoryChange, raised }: FloatingAssistantProps) {
-  const [open, setOpen] = useState(false);
+export function FloatingAssistant({
+  project,
+  analysis,
+  onApply,
+  onHistoryChange,
+  open,
+  onOpenChange,
+  returnFocusId,
+}: FloatingAssistantProps) {
   const [turns, setTurns] = useState<ChatTurn[]>(() =>
     project.voiceHistory.slice(-12).map((h) => ({ id: h.id, role: h.role, text: h.text }))
   );
@@ -97,7 +119,7 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
   const [readAloud, setReadAloud] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
 
-  const fabRef = useRef<HTMLButtonElement>(null);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<Recognition | null>(null);
@@ -129,9 +151,9 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
     if (open) inputRef.current?.focus();
     else if (restoreFocusRef.current) {
       restoreFocusRef.current = false;
-      fabRef.current?.focus();
+      if (returnFocusId) document.getElementById(returnFocusId)?.focus();
     }
-  }, [open]);
+  }, [open, returnFocusId]);
 
   const stopSpeaking = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -139,6 +161,7 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
   }, []);
 
   useEffect(() => () => {
+    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
     recognitionRef.current?.abort();
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
@@ -155,7 +178,7 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
   };
 
   const close = () => {
-    setOpen(false);
+    onOpenChange(false);
     recognitionRef.current?.abort();
     stopSpeaking();
     restoreFocusRef.current = true;
@@ -265,11 +288,20 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
     rec.interimResults = true;
     rec.lang = typeof navigator !== "undefined" ? navigator.language || "en-US" : "en-US";
     transcriptRef.current = "";
+    const armIdle = (ms: number, noSpeech: boolean) => {
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = setTimeout(() => {
+        if (noSpeech) setError("Didn't hear anything, so the mic is off. Tap it to try again.");
+        rec.stop();
+      }, ms);
+    };
+    armIdle(VOICE_IDLE_MS, true);
     rec.onresult = (e) => {
       let text = "";
       for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
       transcriptRef.current = text;
       setInput(text);
+      armIdle(VOICE_PAUSE_MS, false);
     };
     rec.onerror = (e) => {
       if (e?.error === "not-allowed" || e?.error === "service-not-allowed") {
@@ -279,6 +311,7 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
       }
     };
     rec.onend = () => {
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       setListening(false);
       recognitionRef.current = null;
       const said = transcriptRef.current.trim();
@@ -311,54 +344,48 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
     );
   };
 
+  const prefill = (text: string) => {
+    setInput(text);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(text.length, text.length);
+    });
+  };
+
   const starters = analysis ? STARTERS_WITH_ANALYSIS : STARTERS_EMPTY;
   const lastAssistant = [...turns].reverse().find((t) => t.role === "assistant");
 
   return (
     <>
-      {!open && (
-        <button
-          ref={fabRef}
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls="assistant-panel"
-          aria-label="Ask the assistant"
-          className={cn(
-            "group fixed right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-ink px-3 text-[15px] sm:pr-5 sm:pl-4 font-semibold text-paper shadow-overlay transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action sm:right-6",
-            raised ? "bottom-[84px] md:bottom-6" : "bottom-6"
-          )}
-        >
-          <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-action text-action-ink">
-            <Mic className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="hidden sm:inline">Ask the assistant</span>
-        </button>
-      )}
-
       {open && (
         <div
+          aria-hidden="true"
+          onClick={close}
+          className="fade-in fixed inset-0 z-50 bg-ink/30 lg:hidden"
+        />
+      )}
+      {open && (
+        <aside
           id="assistant-panel"
-          role="dialog"
           aria-label="Project assistant"
           onKeyDown={(e) => {
             if (e.key === "Escape") close();
           }}
           className={cn(
-            "assistant-pop fixed right-3 z-50 flex w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[14px] border border-rule bg-surface shadow-overlay sm:right-6",
-            raised
-              ? "bottom-[80px] h-[min(600px,calc(100dvh-100px))] md:bottom-6 md:h-[min(600px,calc(100dvh-6rem))]"
-              : "bottom-6 h-[min(600px,calc(100dvh-6rem))]"
+            "assistant-pop fixed inset-x-0 bottom-0 z-50 flex h-[min(82dvh,640px)] flex-col overflow-hidden rounded-t-[16px] border-t border-rule bg-surface pb-[env(safe-area-inset-bottom)] shadow-overlay",
+            "lg:inset-x-auto lg:top-[57px] lg:right-0 lg:z-30 lg:h-auto lg:w-[380px] lg:rounded-none lg:border-t-0 lg:border-l lg:pb-0 lg:shadow-none"
           )}
         >
+          <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-rule-strong lg:hidden" aria-hidden="true" />
           <div className="flex items-center justify-between border-b border-rule px-4 py-3">
             <div>
               <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                 <Sparkles className="h-4 w-4 text-action" aria-hidden="true" />
                 Assistant
               </p>
-              <p className="text-[12px] text-graphite">
+              <p className="text-[14px] text-graphite">
                 {analysis ? `Knows "${analysis.projectTitle}"` : "Analyze a request to give it context"}
               </p>
             </div>
@@ -397,12 +424,12 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
                 <div className="mt-4 flex flex-col items-start gap-2">
                   {starters.map((s) => (
                     <button
-                      key={s}
+                      key={s.text}
                       type="button"
-                      onClick={() => void send(s, "text")}
+                      onClick={() => (s.prefill ? prefill(s.prefill) : void send(s.text, "text"))}
                       className="rounded-full border border-rule-strong px-3 py-1.5 text-left text-[14px] text-ink transition-colors hover:bg-sunk"
                     >
-                      {s}
+                      {s.text}
                     </button>
                   ))}
                 </div>
@@ -430,7 +457,7 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
                               <button
                                 type="button"
                                 onClick={() => resolveAction(turn.id, i, true)}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] bg-action px-3 text-[13px] font-semibold text-action-ink hover:bg-action-hover"
+                                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] bg-action px-3 text-[14px] font-semibold text-action-ink hover:bg-action-hover"
                               >
                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                                 Apply
@@ -438,13 +465,13 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
                               <button
                                 type="button"
                                 onClick={() => resolveAction(turn.id, i, false)}
-                                className="inline-flex h-8 items-center rounded-[var(--radius-control)] px-3 text-[13px] font-medium text-graphite hover:bg-sunk"
+                                className="inline-flex h-8 items-center rounded-[var(--radius-control)] px-3 text-[14px] font-medium text-graphite hover:bg-sunk"
                               >
                                 Dismiss
                               </button>
                             </div>
                           ) : (
-                            <p className={cn("mt-1 text-[13px]", a.state === "applied" ? "text-confirmed" : "text-graphite")}>
+                            <p className={cn("mt-1 text-[14px]", a.state === "applied" ? "text-confirmed" : "text-graphite")}>
                               {a.state === "applied" ? "Done" : "Dismissed"}
                             </p>
                           )}
@@ -471,8 +498,9 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
                   <button
                     key={f}
                     type="button"
-                    onClick={() => void send(f, "text")}
-                    className="rounded-full border border-rule-strong px-3 py-1 text-[13px] text-ink hover:bg-sunk"
+                    onClick={() => (isSafeToSend(f) ? void send(f, "text") : prefill(prefillFor(f)))}
+                    title={isSafeToSend(f) ? undefined : "Puts this in the box so you can finish it"}
+                    className="rounded-full border border-rule-strong px-3 py-1 text-[14px] text-ink hover:bg-sunk"
                   >
                     {f}
                   </button>
@@ -495,7 +523,7 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
             }}
           >
             {(listening || speaking) && (
-              <div className="mb-2 flex items-center justify-between rounded-[var(--radius-control)] bg-sunk px-3 py-1.5 text-[13px] text-ink">
+              <div className="mb-2 flex items-center justify-between rounded-[var(--radius-control)] bg-sunk px-3 py-1.5 text-[14px] text-ink">
                 <span className="flex items-center gap-2">
                   <span className="flex h-4 items-center gap-0.5" aria-hidden="true">
                     {[0, 1, 2, 3, 4].map((i) => (
@@ -547,7 +575,7 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
                 }}
                 placeholder={listening ? "Listening…" : "Ask, or tell me what the client said"}
                 maxLength={4000}
-                className="max-h-32 min-h-10 flex-1 resize-none rounded-[20px] border border-rule-strong bg-surface px-4 py-2 text-[15px] leading-snug text-ink [field-sizing:content] placeholder:text-graphite/70 focus:border-action focus:ring-3 focus:ring-action-soft focus:outline-none"
+                className="max-h-32 min-h-10 flex-1 resize-none rounded-[20px] border border-rule-strong bg-surface px-4 py-2 text-[15px] leading-snug text-ink [field-sizing:content] placeholder:text-graphite focus:border-action focus:ring-3 focus:ring-action-soft focus:outline-none"
               />
               <button
                 type="submit"
@@ -559,7 +587,7 @@ export function FloatingAssistant({ project, analysis, onApply, onHistoryChange,
               </button>
             </div>
           </form>
-        </div>
+        </aside>
       )}
     </>
   );

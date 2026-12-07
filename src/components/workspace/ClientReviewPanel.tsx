@@ -83,7 +83,7 @@ export function ClientReviewPanel({
             <h2 id="client-review-heading" className="text-[17px] font-semibold text-ink">
               Client review
             </h2>
-            <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-semibold", status.tone)}>
+            <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[14px] font-semibold", status.tone)}>
               <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
               {status.label}
             </span>
@@ -175,7 +175,7 @@ export function ClientReviewPanel({
               They didn&apos;t point at a specific requirement. Read their comment below, then mark it handled.
             </p>
           )}
-          <p className="mt-2 text-[13px] text-graphite">
+          <p className="mt-2 text-[14px] text-graphite">
             When you&apos;ve made the changes, share the review link again so the client can check them.
           </p>
         </div>
@@ -191,7 +191,7 @@ export function ClientReviewPanel({
             {shownComments.map((c) => (
               <li key={c.id} className="border-l-2 border-rule-strong pl-3">
                 <p className="font-serif-display text-[16px] leading-snug text-ink">{c.comment}</p>
-                <p className="mt-0.5 text-[13px] text-graphite">
+                <p className="mt-0.5 text-[14px] text-graphite">
                   {c.author}, {timeAgo(c.createdAt)}
                 </p>
               </li>
@@ -247,7 +247,7 @@ export function ClientChangeAlert({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-semibold text-ink">{alert.reviewer} requested changes</p>
-          {showProjectName && <p className="text-[13px] text-graphite">{alert.projectName}</p>}
+          {showProjectName && <p className="text-[14px] text-graphite">{alert.projectName}</p>}
           {shown.length > 0 ? (
             <ul className="mt-2 space-y-1.5 text-[14px]">
               {shown.map((r) => (
