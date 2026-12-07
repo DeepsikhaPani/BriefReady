@@ -174,7 +174,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           Continue with Google
         </Button>
 
-        <div className="my-6 flex items-center gap-3 text-[13px] text-graphite">
+        <div className="my-6 flex items-center gap-3 text-[14px] text-graphite">
           <span className="h-px flex-1 bg-rule" aria-hidden="true" />
           <span>or</span>
           <span className="h-px flex-1 bg-rule" aria-hidden="true" />
@@ -209,7 +209,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               Password
             </label>
             {mode === "signin" && (
-              <Link href="/forgot-password" className="text-[13px] font-medium text-action hover:underline">
+              <Link href="/forgot-password" className="text-[14px] font-medium text-action hover:underline">
                 Forgot password?
               </Link>
             )}
@@ -238,7 +238,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             </button>
           </div>
           {mode === "signup" && (
-            <p id="password-hint" className="text-[13px] text-graphite">
+            <p id="password-hint" className="text-[14px] text-graphite">
               At least 10 characters. A few unrelated words make a strong one.
             </p>
           )}

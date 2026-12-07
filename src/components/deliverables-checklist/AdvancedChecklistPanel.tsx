@@ -146,7 +146,7 @@ export function AdvancedChecklistPanel({
             <h2 className="text-sm font-bold text-ink">
               Checklist <span className="font-normal text-graphite tabular-nums">{completedCount} of {tasks.length} done</span>
             </h2>
-            <p className="text-xs text-graphite">
+            <p className="text-[13px] text-graphite">
               Drag tasks to reorder, track blockers, or generate tasks from
               confirmed requirements.
             </p>
@@ -156,7 +156,7 @@ export function AdvancedChecklistPanel({
               <button
                 type="button"
                 onClick={handleBulkComplete}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-confirmed px-3 py-1.5 text-xs font-semibold text-action-ink hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-confirmed px-3 py-1.5 text-[13px] font-semibold text-action-ink hover:opacity-90"
               >
                 <CheckSquare className="h-3.5 w-3.5" />
                 Complete selected ({selectedIds.size})
@@ -165,7 +165,7 @@ export function AdvancedChecklistPanel({
             <button
               type="button"
               onClick={handleGenerateAITasks}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-[13px] font-semibold text-action-ink hover:bg-action-hover"
             >
               Generate tasks from requirements
             </button>
@@ -190,7 +190,7 @@ export function AdvancedChecklistPanel({
           onChange={(e) => setNewTitle(e.target.value)}
           placeholder="New task title..."
           aria-label="New task title"
-          className="sm:col-span-4 rounded-lg border border-rule-strong px-3 py-1.5 text-xs text-ink focus:border-action focus:outline-none"
+          className="sm:col-span-4 rounded-lg border border-rule-strong px-3 py-1.5 text-[13px] text-ink focus:border-action focus:outline-none"
         />
         <input
           type="text"
@@ -198,13 +198,13 @@ export function AdvancedChecklistPanel({
           onChange={(e) => setNewDesc(e.target.value)}
           placeholder="Description (optional)"
           aria-label="New task description"
-          className="sm:col-span-3 rounded-lg border border-rule-strong px-3 py-1.5 text-xs text-ink focus:border-action focus:outline-none"
+          className="sm:col-span-3 rounded-lg border border-rule-strong px-3 py-1.5 text-[13px] text-ink focus:border-action focus:outline-none"
         />
         <select
           value={newPriority}
           onChange={(e) => setNewPriority(e.target.value as PriorityLevel)}
           aria-label="New task priority"
-          className="sm:col-span-2 rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs"
+          className="sm:col-span-2 rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-[13px]"
         >
           <option value="high">High</option>
           <option value="medium">Medium</option>
@@ -215,11 +215,11 @@ export function AdvancedChecklistPanel({
           value={newDueDate}
           onChange={(e) => setNewDueDate(e.target.value)}
           aria-label="Optional due date"
-          className="sm:col-span-2 rounded-lg border border-rule-strong px-2 py-1.5 text-xs"
+          className="sm:col-span-2 rounded-lg border border-rule-strong px-2 py-1.5 text-[13px]"
         />
         <button
           type="submit"
-          className="sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
+          className="sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-lg bg-action px-3 py-1.5 text-[13px] font-semibold text-action-ink hover:bg-action-hover"
         >
           <Plus className="h-3.5 w-3.5" />
           Add
@@ -236,7 +236,7 @@ export function AdvancedChecklistPanel({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tasks..."
             aria-label="Search checklist tasks"
-            className="w-full rounded-lg border border-rule-strong bg-surface py-1.5 pl-8 pr-3 text-xs"
+            className="w-full rounded-lg border border-rule-strong bg-surface py-1.5 pl-8 pr-3 text-[13px]"
           />
         </div>
         <select
@@ -245,7 +245,7 @@ export function AdvancedChecklistPanel({
             setStatusFilter(e.target.value as ChecklistTaskStatus | "all")
           }
           aria-label="Filter tasks by status"
-          className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs"
+          className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-[13px]"
         >
           <option value="all">All Statuses</option>
           <option value="todo">To Do</option>
@@ -259,7 +259,7 @@ export function AdvancedChecklistPanel({
             setPriorityFilter(e.target.value as PriorityLevel | "all")
           }
           aria-label="Filter tasks by priority"
-          className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs"
+          className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-[13px]"
         >
           <option value="all">All Priorities</option>
           <option value="high">High</option>
@@ -271,7 +271,7 @@ export function AdvancedChecklistPanel({
       {/* Task List */}
       <div className="space-y-2.5">
         {filteredTasks.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-rule-strong bg-surface p-8 text-center text-xs text-graphite">
+          <div className="rounded-2xl border border-dashed border-rule-strong bg-surface p-8 text-center text-[13px] text-graphite">
             No tasks match your current filters.
           </div>
         ) : (
@@ -314,7 +314,7 @@ export function AdvancedChecklistPanel({
                         {task.title}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${
                           task.source === "ai_generated"
                             ? "bg-action-soft text-action"
                             : task.source === "manual"
@@ -329,12 +329,12 @@ export function AdvancedChecklistPanel({
                           : "from brief"}
                       </span>
                       {task.dueDate && (
-                        <span className="text-[12px] text-graphite">
+                        <span className="text-[13px] text-graphite">
                           Due: {task.dueDate}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-graphite">
+                    <p className="mt-1 text-[13px] text-graphite">
                       {task.description}
                     </p>
                   </div>
@@ -349,7 +349,7 @@ export function AdvancedChecklistPanel({
                       })
                     }
                     aria-label={`Status for ${task.title}`}
-                    className="rounded-lg border border-rule-strong bg-surface px-2 py-1 text-xs"
+                    className="rounded-lg border border-rule-strong bg-surface px-2 py-1 text-[13px]"
                   >
                     <option value="todo">To Do</option>
                     <option value="in_progress">In Progress</option>
@@ -364,7 +364,7 @@ export function AdvancedChecklistPanel({
                       })
                     }
                     aria-label={`Priority for ${task.title}`}
-                    className="rounded-lg border border-rule-strong bg-surface px-2 py-1 text-xs"
+                    className="rounded-lg border border-rule-strong bg-surface px-2 py-1 text-[13px]"
                   >
                     <option value="high">High</option>
                     <option value="medium">Medium</option>
@@ -390,7 +390,7 @@ export function AdvancedChecklistPanel({
                     updateTask(task.id, { notes: e.target.value })
                   }
                   placeholder="Task notes..."
-                  className="w-full rounded-lg border border-transparent bg-sunk px-2.5 py-1 text-xs text-ink focus:border-rule-strong focus:bg-surface focus:outline-none"
+                  className="w-full rounded-lg border border-transparent bg-sunk px-2.5 py-1 text-[13px] text-ink focus:border-rule-strong focus:bg-surface focus:outline-none"
                 />
               </div>
             </div>

@@ -285,11 +285,9 @@ html.dark {
 @keyframes letterRise {
   from {
     transform: translate3d(0, 62%, 0);
-    opacity: 0;
   }
   to {
     transform: none;
-    opacity: 1;
   }
 }
 
@@ -302,13 +300,12 @@ html.dark {
   }
 }
 
+/* Motion only: the headline and form are visible on first paint, even if animations are paused or never run. */
 @keyframes heroFade {
   from {
-    opacity: 0;
     transform: translate3d(0, 14px, 0);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
@@ -326,7 +323,7 @@ html.dark {
 
 .hero-fade {
   animation: heroFade 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: var(--d, 0.9s);
+  animation-delay: var(--d, 0.1s);
 }
 
 /* Scroll-driven parallax: --p (0 to 1) is set on the hero while it scrolls away. */

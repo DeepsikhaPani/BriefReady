@@ -43,11 +43,11 @@ export function TextInput({
       <input
         id={id}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className="w-full rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 py-2 text-[15px] text-ink placeholder:text-graphite/80 transition-colors hover:border-graphite/60 focus:border-action focus:outline-none focus:ring-3 focus:ring-action-soft disabled:opacity-60"
+        className="w-full rounded-[var(--radius-control)] border border-rule-strong bg-surface px-3 py-2 text-[15px] text-ink placeholder:text-graphite transition-colors hover:border-graphite/60 focus:border-action focus:outline-none focus:ring-3 focus:ring-action-soft disabled:opacity-60"
         {...rest}
       />
       {hint && (
-        <p id={`${id}-hint`} className="text-[13px] text-graphite">
+        <p id={`${id}-hint`} className="text-[14px] text-graphite">
           {hint}
         </p>
       )}

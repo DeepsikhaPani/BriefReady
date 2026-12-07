@@ -94,7 +94,7 @@ export function DeliverablesChecklistTab({
           <h3 className="text-sm font-semibold text-ink">
             Confirmed Deliverables ({completedCount}/{confirmed.length} completed)
           </h3>
-          <p className="text-xs text-graphite">
+          <p className="text-[13px] text-graphite">
             Only verified, confirmed deliverables appear as project commitments.
           </p>
         </div>
@@ -102,7 +102,7 @@ export function DeliverablesChecklistTab({
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-sunk px-3 py-1.5 text-xs font-semibold text-graphite hover:bg-sunk"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-sunk px-3 py-1.5 text-[13px] font-semibold text-graphite hover:bg-sunk"
         >
           <Copy className="h-3.5 w-3.5 text-action" aria-hidden="true" />
           Copy Checklist
@@ -160,12 +160,12 @@ export function DeliverablesChecklistTab({
                     />
                     <div className="flex items-center gap-2">
                       {item.source === "extracted" ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-confirmed-wash px-2 py-0.5 text-[12px] font-medium text-confirmed">
+                        <span className="inline-flex items-center gap-1 rounded bg-confirmed-wash px-2 py-0.5 text-[13px] font-medium text-confirmed">
                           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                           Confirmed
                         </span>
                       ) : (
-                        <span className="rounded bg-action-soft px-2 py-0.5 text-[12px] font-medium text-action">
+                        <span className="rounded bg-action-soft px-2 py-0.5 text-[13px] font-medium text-action">
                           User-Added
                         </span>
                       )}
@@ -187,7 +187,7 @@ export function DeliverablesChecklistTab({
                       updateField(item.id, "description", e.target.value)
                     }
                     aria-label="Deliverable description"
-                    className="w-full rounded border border-transparent bg-transparent px-1.5 py-0.5 text-xs text-graphite focus:border-rule-strong focus:bg-surface focus:outline-none"
+                    className="w-full rounded border border-transparent bg-transparent px-1.5 py-0.5 text-[13px] text-graphite focus:border-rule-strong focus:bg-surface focus:outline-none"
                   />
 
                   <input
@@ -198,7 +198,7 @@ export function DeliverablesChecklistTab({
                     }
                     placeholder="Add optional notes..."
                     aria-label="Deliverable notes"
-                    className="w-full rounded-lg border border-rule bg-sunk/60 px-2.5 py-1.5 text-xs text-graphite placeholder:text-graphite focus:border-action focus:bg-surface focus:outline-none"
+                    className="w-full rounded-lg border border-rule bg-sunk/60 px-2.5 py-1.5 text-[13px] text-graphite placeholder:text-graphite focus:border-action focus:bg-surface focus:outline-none"
                   />
                 </div>
               </div>
@@ -209,7 +209,7 @@ export function DeliverablesChecklistTab({
 
       {/* Add Deliverable Form */}
       <div className="rounded-xl border border-rule bg-surface p-4">
-        <h4 className="text-xs font-bold text-graphite">
+        <h4 className="text-[13px] font-bold text-graphite">
           Add Deliverable Item
         </h4>
         <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
@@ -218,20 +218,20 @@ export function DeliverablesChecklistTab({
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Deliverable title (e.g., Responsive Homepage)"
-            className="flex-1 rounded-lg border border-rule bg-sunk/50 px-3 py-2 text-xs text-ink focus:border-action focus:bg-surface focus:outline-none"
+            className="flex-1 rounded-lg border border-rule bg-sunk/50 px-3 py-2 text-[13px] text-ink focus:border-action focus:bg-surface focus:outline-none"
           />
           <input
             type="text"
             value={newDescription}
             onChange={(e) => setNewDescription(e.target.value)}
             placeholder="Short description (optional)"
-            className="flex-1 rounded-lg border border-rule bg-sunk/50 px-3 py-2 text-xs text-ink focus:border-action focus:bg-surface focus:outline-none"
+            className="flex-1 rounded-lg border border-rule bg-sunk/50 px-3 py-2 text-[13px] text-ink focus:border-action focus:bg-surface focus:outline-none"
           />
           <button
             type="button"
             onClick={handleAddItem}
             disabled={!newTitle.trim()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-action px-4 py-2 text-xs font-semibold text-action-ink hover:bg-action-hover disabled:bg-rule-strong"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-action px-4 py-2 text-[13px] font-semibold text-action-ink hover:bg-action-hover disabled:bg-rule-strong"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add
@@ -252,7 +252,7 @@ export function DeliverablesChecklistTab({
             {needsClarification.map((item) => (
               <div
                 key={item.id}
-                className="rounded-xl border border-unclear/35 bg-unclear-wash/40 p-3.5 text-xs"
+                className="rounded-xl border border-unclear/35 bg-unclear-wash/40 p-3.5 text-[13px]"
               >
                 <p className="font-semibold text-unclear">{item.title}</p>
                 <p className="mt-0.5 text-unclear">{item.description}</p>

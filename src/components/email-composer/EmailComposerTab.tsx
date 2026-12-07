@@ -238,7 +238,7 @@ export function EmailComposerTab({
             <h3 className="text-sm font-semibold text-ink">
               Email the client
             </h3>
-            <p className="text-xs text-graphite">
+            <p className="text-[13px] text-graphite">
               Drafts are grounded in confirmed project context. Explicit confirmation is required before sending.
             </p>
           </div>
@@ -247,14 +247,14 @@ export function EmailComposerTab({
         <div className="flex items-center gap-2">
           {gmailStatus.connected ? (
             <>
-              <span className="inline-flex items-center gap-1 rounded-full border border-confirmed/35 bg-confirmed-wash px-2.5 py-1 text-xs font-medium text-confirmed">
+              <span className="inline-flex items-center gap-1 rounded-full border border-confirmed/35 bg-confirmed-wash px-2.5 py-1 text-[13px] font-medium text-confirmed">
                 <CheckCircle2 className="h-3.5 w-3.5 text-confirmed" aria-hidden="true" />
                 Gmail connected
               </span>
               <button
                 type="button"
                 onClick={handleDisconnectGmail}
-                className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
+                className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-[13px] font-medium text-graphite hover:bg-sunk"
               >
                 <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
                 Disconnect
@@ -263,13 +263,13 @@ export function EmailComposerTab({
           ) : gmailStatus.configured ? (
             <a
               href="/api/auth/google"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-action bg-action-soft px-3 py-1.5 text-xs font-semibold text-action hover:bg-action-soft"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-action bg-action-soft px-3 py-1.5 text-[13px] font-semibold text-action hover:bg-action-soft"
             >
               <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
               Connect Gmail
             </a>
           ) : (
-            <span className="rounded-lg border border-rule bg-sunk px-2.5 py-1 text-[12px] text-graphite">
+            <span className="rounded-lg border border-rule bg-sunk px-2.5 py-1 text-[13px] text-graphite">
               Gmail OAuth not configured (Copy/Draft mode active)
             </span>
           )}
@@ -280,7 +280,7 @@ export function EmailComposerTab({
       <div className="rounded-xl border border-rule bg-surface p-4 space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="block text-[12px] font-semibold text-graphite">
+            <label className="block text-[13px] font-semibold text-graphite">
               Template
             </label>
             <select
@@ -288,7 +288,7 @@ export function EmailComposerTab({
               onChange={(e) =>
                 regenerate(e.target.value as EmailTemplateType, draft.tone)
               }
-              className="mt-1 w-full rounded-lg border border-rule bg-sunk px-3 py-2 text-xs font-medium text-ink"
+              className="mt-1 w-full rounded-lg border border-rule bg-sunk px-3 py-2 text-[13px] font-medium text-ink"
             >
               {Object.entries(TEMPLATE_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -299,7 +299,7 @@ export function EmailComposerTab({
           </div>
 
           <div>
-            <label className="block text-[12px] font-semibold text-graphite">
+            <label className="block text-[13px] font-semibold text-graphite">
               Tone
             </label>
             <select
@@ -310,7 +310,7 @@ export function EmailComposerTab({
                   e.target.value as EmailDraft["tone"]
                 )
               }
-              className="mt-1 w-full rounded-lg border border-rule bg-sunk px-3 py-2 text-xs font-medium text-ink"
+              className="mt-1 w-full rounded-lg border border-rule bg-sunk px-3 py-2 text-[13px] font-medium text-ink"
             >
               <option value="professional">Professional</option>
               <option value="friendly">Friendly</option>
@@ -323,7 +323,7 @@ export function EmailComposerTab({
           <button
             type="button"
             onClick={() => regenerate(draft.template, draft.tone, "shorten")}
-            className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
+            className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-[13px] font-medium text-graphite hover:bg-sunk"
           >
             <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
             Shorten
@@ -331,7 +331,7 @@ export function EmailComposerTab({
           <button
             type="button"
             onClick={() => regenerate(draft.template, draft.tone, "expand")}
-            className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
+            className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-[13px] font-medium text-graphite hover:bg-sunk"
           >
             <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
             Expand
@@ -339,7 +339,7 @@ export function EmailComposerTab({
           <button
             type="button"
             onClick={() => regenerate(draft.template, draft.tone, "normal")}
-            className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
+            className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-[13px] font-medium text-graphite hover:bg-sunk"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Regenerate
@@ -351,7 +351,7 @@ export function EmailComposerTab({
       <div className="space-y-3 rounded-xl border border-rule bg-surface p-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="block text-[12px] font-semibold text-graphite">
+            <label className="block text-[13px] font-semibold text-graphite">
               Recipient (To)
             </label>
             <input
@@ -362,11 +362,11 @@ export function EmailComposerTab({
                 setValidationError(null);
               }}
               placeholder="client@example.com"
-              className="mt-1 w-full rounded-lg border border-rule px-3 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-rule px-3 py-1.5 text-[13px]"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold text-graphite">
+            <label className="block text-[13px] font-semibold text-graphite">
               CC
             </label>
             <input
@@ -374,11 +374,11 @@ export function EmailComposerTab({
               value={draft.cc}
               onChange={(e) => setDraft({ ...draft, cc: e.target.value })}
               placeholder="optional@example.com"
-              className="mt-1 w-full rounded-lg border border-rule px-3 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-rule px-3 py-1.5 text-[13px]"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold text-graphite">
+            <label className="block text-[13px] font-semibold text-graphite">
               BCC
             </label>
             <input
@@ -386,37 +386,37 @@ export function EmailComposerTab({
               value={draft.bcc}
               onChange={(e) => setDraft({ ...draft, bcc: e.target.value })}
               placeholder="optional@example.com"
-              className="mt-1 w-full rounded-lg border border-rule px-3 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-rule px-3 py-1.5 text-[13px]"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[12px] font-semibold text-graphite">
+          <label className="block text-[13px] font-semibold text-graphite">
             Subject
           </label>
           <input
             type="text"
             value={draft.subject}
             onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-rule px-3 py-2 text-xs font-medium"
+            className="mt-1 w-full rounded-lg border border-rule px-3 py-2 text-[13px] font-medium"
           />
         </div>
 
         <div>
-          <label className="block text-[12px] font-semibold text-graphite">
+          <label className="block text-[13px] font-semibold text-graphite">
             Message
           </label>
           <textarea
             rows={10}
             value={draft.body}
             onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-rule bg-sunk/50 p-3 text-xs leading-relaxed text-ink focus:border-action focus:bg-surface focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-rule bg-sunk/50 p-3 text-[13px] leading-relaxed text-ink focus:border-action focus:bg-surface focus:outline-none"
           />
         </div>
 
         {validationError && (
-          <p className="text-xs font-medium text-missing">{validationError}</p>
+          <p className="text-[13px] font-medium text-missing">{validationError}</p>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3">
@@ -424,7 +424,7 @@ export function EmailComposerTab({
             <button
               type="button"
               onClick={handleCopyEmail}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-sunk px-3 py-1.5 text-xs font-semibold text-graphite hover:bg-sunk"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-sunk px-3 py-1.5 text-[13px] font-semibold text-graphite hover:bg-sunk"
             >
               <Copy className="h-3.5 w-3.5 text-action" aria-hidden="true" />
               Copy email
@@ -432,7 +432,7 @@ export function EmailComposerTab({
             <button
               type="button"
               onClick={handleSaveDraft}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-[13px] font-medium text-graphite hover:bg-sunk"
             >
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
               Save draft
@@ -442,7 +442,7 @@ export function EmailComposerTab({
           <button
             type="button"
             onClick={handleOpenSendConfirm}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-xs font-semibold text-action-ink hover:bg-action-hover"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-[13px] font-semibold text-action-ink hover:bg-action-hover"
           >
             <Send className="h-3.5 w-3.5" aria-hidden="true" />
             Review &amp; Send via Gmail
@@ -453,20 +453,20 @@ export function EmailComposerTab({
       {/* Communication History */}
       {sendHistory.length > 0 && (
         <div className="space-y-2 rounded-xl border border-rule bg-surface p-4">
-          <h4 className="text-xs font-bold text-graphite">
+          <h4 className="text-[13px] font-bold text-graphite">
             Communication History ({sendHistory.length})
           </h4>
           {sendHistory.map((item) => (
             <div
               key={item.id}
-              className="rounded-lg border border-rule bg-sunk p-3 text-xs"
+              className="rounded-lg border border-rule bg-sunk p-3 text-[13px]"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-ink">
                   To: {item.recipient} — {item.subject}
                 </span>
                 <span
-                  className={`rounded px-2 py-0.5 text-[12px] font-semibold ${
+                  className={`rounded px-2 py-0.5 text-[13px] font-semibold ${
                     item.status === "sent"
                       ? "bg-confirmed-wash text-confirmed"
                       : "bg-missing-wash text-missing"
@@ -475,7 +475,7 @@ export function EmailComposerTab({
                   {item.status.toUpperCase()}
                 </span>
               </div>
-              <p className="mt-1 text-[12px] text-graphite">
+              <p className="mt-1 text-[13px] text-graphite">
                 {new Date(item.sentAt).toLocaleString()}
                 {item.gmailMessageId
                   ? ` • Gmail ID: ${item.gmailMessageId}`
@@ -515,7 +515,7 @@ export function EmailComposerTab({
               </button>
             </div>
 
-            <div className="mt-3 space-y-2 rounded-lg border border-rule bg-sunk p-3 text-xs text-ink">
+            <div className="mt-3 space-y-2 rounded-lg border border-rule bg-sunk p-3 text-[13px] text-ink">
               <p>
                 <strong>To:</strong> {draft.recipient}
               </p>
@@ -532,13 +532,13 @@ export function EmailComposerTab({
               <p>
                 <strong>Subject:</strong> {draft.subject}
               </p>
-              <div className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap border-t border-rule pt-2 font-mono text-[12px]">
+              <div className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap border-t border-rule pt-2 font-mono text-[13px]">
                 {draft.body}
               </div>
             </div>
 
             {!gmailStatus.connected && (
-              <p className="mt-3 rounded-lg bg-unclear-wash px-3 py-2 text-xs text-unclear">
+              <p className="mt-3 rounded-lg bg-unclear-wash px-3 py-2 text-[13px] text-unclear">
                 Gmail is not connected yet. Connect Gmail first, or use Copy email to send from your mail client.
               </p>
             )}
@@ -547,7 +547,7 @@ export function EmailComposerTab({
               <button
                 type="button"
                 onClick={() => setShowConfirmModal(false)}
-                className="rounded-lg border border-rule bg-surface px-3.5 py-2 text-xs font-medium text-graphite hover:bg-sunk"
+                className="rounded-lg border border-rule bg-surface px-3.5 py-2 text-[13px] font-medium text-graphite hover:bg-sunk"
               >
                 Cancel
               </button>
@@ -555,7 +555,7 @@ export function EmailComposerTab({
                 type="button"
                 disabled={isSending || !gmailStatus.connected}
                 onClick={handleConfirmSend}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-xs font-semibold text-action-ink hover:bg-action-hover disabled:bg-rule-strong"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-[13px] font-semibold text-action-ink hover:bg-action-hover disabled:bg-rule-strong"
               >
                 {isSending ? (
                   <>

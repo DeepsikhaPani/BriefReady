@@ -147,7 +147,7 @@ export function ProjectBriefTab({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label
             htmlFor={`brief-${key}`}
-            className="text-xs font-bold text-graphite"
+            className="text-[13px] font-bold text-graphite"
           >
             {label}
           </label>
@@ -161,7 +161,7 @@ export function ProjectBriefTab({
                 type="button"
                 onClick={() => revertTextField(key)}
                 title="Revert to original extracted value"
-                className="inline-flex items-center gap-1 rounded border border-rule px-2 py-0.5 text-[12px] text-graphite hover:bg-sunk"
+                className="inline-flex items-center gap-1 rounded border border-rule px-2 py-0.5 text-[13px] text-graphite hover:bg-sunk"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 Revert
@@ -191,7 +191,7 @@ export function ProjectBriefTab({
         )}
 
         {isEmpty && (
-          <p className="text-[12px] text-unclear">
+          <p className="text-[13px] text-unclear">
             Field is empty — consider marking as &ldquo;To be confirmed&rdquo; before sharing.
           </p>
         )}
@@ -208,13 +208,13 @@ export function ProjectBriefTab({
     return (
       <div className="space-y-2.5 rounded-xl border border-rule bg-surface p-4">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-xs font-bold text-graphite">
+          <h4 className="text-[13px] font-bold text-graphite">
             {label} ({items.length})
           </h4>
           <button
             type="button"
             onClick={() => addListItem(key)}
-            className="inline-flex items-center gap-1 rounded-md border border-rule bg-sunk px-2.5 py-1 text-xs font-medium text-graphite hover:bg-sunk"
+            className="inline-flex items-center gap-1 rounded-md border border-rule bg-sunk px-2.5 py-1 text-[13px] font-medium text-graphite hover:bg-sunk"
           >
             <Plus className="h-3.5 w-3.5 text-action" aria-hidden="true" />
             Add item
@@ -222,7 +222,7 @@ export function ProjectBriefTab({
         </div>
 
         {items.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-rule bg-sunk px-3 py-2.5 text-xs italic text-graphite">
+          <p className="rounded-lg border border-dashed border-rule bg-sunk px-3 py-2.5 text-[13px] italic text-graphite">
             {emptyText}
           </p>
         ) : (
@@ -269,7 +269,7 @@ export function ProjectBriefTab({
           <h3 className="text-sm font-semibold text-ink">
             Project brief
           </h3>
-          <p className="text-xs text-graphite">
+          <p className="text-[13px] text-graphite">
             Grounded in confirmed facts only. Manual edits are clearly tagged as{" "}
             <span className="font-medium text-action">User-Edited</span>.
           </p>
@@ -279,7 +279,7 @@ export function ProjectBriefTab({
           <button
             type="button"
             onClick={() => setPreviewMode(!previewMode)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong bg-surface px-3 py-1.5 text-[14px] font-medium text-ink hover:bg-sunk"
           >
             {previewMode ? (
               <>
@@ -297,7 +297,7 @@ export function ProjectBriefTab({
           <button
             type="button"
             onClick={handleCopyBrief}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-sunk px-3 py-1.5 text-xs font-semibold text-graphite hover:bg-sunk"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong bg-surface px-3 py-1.5 text-[14px] font-medium text-ink hover:bg-sunk"
           >
             <Copy className="h-3.5 w-3.5 text-action" aria-hidden="true" />
             Copy brief
@@ -308,7 +308,7 @@ export function ProjectBriefTab({
             onClick={() =>
               downloadTextFile(`${safeSlug || "brief"}.md`, formatBriefMarkdown(brief))
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-[13px] font-semibold text-action-ink hover:bg-action-hover"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Download .md
@@ -319,7 +319,7 @@ export function ProjectBriefTab({
             onClick={() =>
               downloadTextFile(`${safeSlug || "brief"}.txt`, formatBriefText(brief))
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-xs font-medium text-graphite hover:bg-sunk"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong bg-surface px-3 py-1.5 text-[14px] font-medium text-ink hover:bg-sunk"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             .txt

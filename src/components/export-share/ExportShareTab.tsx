@@ -1,5 +1,6 @@
 "use client";
 
+import { projectStatusLabel } from "@/lib/workspace/stages";
 import { useState } from "react";
 import {
   CheckCircle2,
@@ -133,7 +134,7 @@ export function ExportShareTab({
             ? "This link was replaced with a new, protected one. Send the client the new link below."
             : project.shareToken
             ? "Link updated. The client sees your changes, and their earlier answers are kept."
-            : "Review link ready. Responses show up in your Summary on their own."
+            : "Review link ready. Responses show up here and in Questions on their own."
         );
       }
     } finally {
@@ -165,76 +166,17 @@ export function ExportShareTab({
 
   return (
     <div className="space-y-6">
-      {/* SRS & Document Export */}
-      <section className="rounded-2xl border border-rule bg-surface p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <FileText className="h-4 w-4 text-action" />
-              Export the brief
-            </h2>
-            <p className="text-xs text-graphite">
-              Export strictly grounded project records. Unspecified details are
-              explicitly marked rather than invented.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={scope}
-              onChange={(e) => setScope(e.target.value as ExportScope)}
-              aria-label="Export document scope"
-              className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs"
-            >
-              <option value="complete_srs">Complete SRS (15 Sections)</option>
-              <option value="complete_brief">Complete Project Brief</option>
-              <option value="requirements_only">Requirements Only</option>
-              <option value="clarification_questions">
-                Clarification questions
-              </option>
-              <option value="checklist">Checklist</option>
-              <option value="project_summary">Project Summary</option>
-            </select>
-            <select
-              value={format}
-              onChange={(e) => setFormat(e.target.value as ExportFormat)}
-              aria-label="Export file format"
-              className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-xs"
-            >
-              <option value="markdown">Markdown (.md)</option>
-              <option value="docx">Word (.docx)</option>
-              <option value="pdf">PDF (Print Layout)</option>
-              <option value="txt">Plain Text (.txt)</option>
-            </select>
-            <button
-              type="button"
-              onClick={handleExport}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export
-            </button>
-          </div>
-        </div>
-
-        <pre className="mt-4 max-h-64 overflow-auto rounded-xl border border-rule bg-sunk p-4 font-mono text-[12px] text-ink">
-          {preview.markdown}
-        </pre>
-      </section>
-
       {/* Client Collaboration & Shareable Review */}
       <section className="rounded-2xl border border-rule bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
               <ShieldCheck className="h-4 w-4 text-confirmed" />
               Client review link
             </h2>
-            <p className="text-xs text-graphite">
-              Current approval state:{" "}
-              <strong className="">
-                {project.status.replace("_", " ")}
-              </strong>
-              . Share a secure token link for client review.
+            <p className="text-[14px] text-graphite">
+              Status: <strong>{projectStatusLabel(project.status)}</strong>. The client answers questions,
+              approves or asks for changes on one page. No account needed.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -242,7 +184,7 @@ export function ExportShareTab({
               type="button"
               disabled={sharing}
               onClick={handleCreateShareLink}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-[14px] font-semibold text-action-ink hover:bg-action-hover disabled:opacity-50"
             >
               {sharing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -250,7 +192,7 @@ export function ExportShareTab({
                 <Link2 className="h-3.5 w-3.5" />
               )}
               {project.shareToken
-                ? "Update shared link"
+                ? "Refresh what the client sees"
                 : "Create review link"}
             </button>
             {project.shareToken && (
@@ -258,7 +200,7 @@ export function ExportShareTab({
                 type="button"
                 disabled={checkingReview}
                 onClick={onCheckReview}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong px-3 py-1.5 text-xs font-medium text-ink hover:bg-sunk"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong px-3 py-1.5 text-[14px] font-medium text-ink hover:bg-sunk"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${checkingReview ? "animate-spin" : ""}`}
@@ -271,7 +213,7 @@ export function ExportShareTab({
                 type="button"
                 disabled={revoking}
                 onClick={handleRevokeShareLink}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong px-3 py-1.5 text-xs font-medium text-ink hover:bg-sunk"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong px-3 py-1.5 text-[14px] font-medium text-ink hover:bg-sunk"
               >
                 Revoke link
               </button>
@@ -280,7 +222,7 @@ export function ExportShareTab({
         </div>
 
         {shareUrl && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-rule bg-sunk p-3 text-xs">
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-rule bg-sunk p-3 text-[14px]">
             <span className="truncate font-mono text-action">{shareUrl}</span>
             <button
               type="button"
@@ -297,15 +239,71 @@ export function ExportShareTab({
         )}
       </section>
 
+      {/* SRS & Document Export */}
+      <section className="rounded-2xl border border-rule bg-surface p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
+              <FileText className="h-4 w-4 text-action" />
+              Export the brief
+            </h2>
+            <p className="text-[14px] text-graphite">
+              For your records or a developer. Anything the client didn&apos;t say is marked as not stated, never
+              made up.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={scope}
+              onChange={(e) => setScope(e.target.value as ExportScope)}
+              aria-label="Export document scope"
+              className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-[14px]"
+            >
+              <option value="complete_srs">Full specification (15 sections)</option>
+              <option value="complete_brief">Project brief (11 sections)</option>
+              <option value="requirements_only">Requirements only</option>
+              <option value="clarification_questions">
+                Clarification questions
+              </option>
+              <option value="checklist">Checklist</option>
+              <option value="project_summary">Project summary</option>
+            </select>
+            <select
+              value={format}
+              onChange={(e) => setFormat(e.target.value as ExportFormat)}
+              aria-label="Export file format"
+              className="rounded-lg border border-rule-strong bg-surface px-2.5 py-1.5 text-[14px]"
+            >
+              <option value="markdown">Markdown (.md)</option>
+              <option value="docx">Word (.docx)</option>
+              <option value="pdf">PDF (print layout)</option>
+              <option value="txt">Plain text (.txt)</option>
+            </select>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-[14px] font-semibold text-action-ink hover:bg-action-hover"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export
+            </button>
+          </div>
+        </div>
+
+        <pre className="mt-4 max-h-64 overflow-auto rounded-xl border border-rule bg-sunk p-4 font-mono text-[14px] text-ink">
+          {preview.markdown}
+        </pre>
+      </section>
+
       {/* Development Prep: User Stories, Test Cases & Traceability */}
       <section className="rounded-2xl border border-rule bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
               <FlaskConical className="h-4 w-4 text-action" />
               User stories and test cases
             </h2>
-            <p className="text-xs text-graphite">
+            <p className="text-[14px] text-graphite">
               Convert approved requirements into development-ready user stories
               and QA test scenarios.
             </p>
@@ -314,7 +312,7 @@ export function ExportShareTab({
             type="button"
             disabled={generatingDevPrep || !project.analysis}
             onClick={handleGenerateDevPrep}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3.5 py-1.5 text-[14px] font-semibold text-action-ink hover:bg-action-hover disabled:opacity-40"
           >
             {generatingDevPrep ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -324,25 +322,25 @@ export function ExportShareTab({
         </div>
 
         {statusMessage && (
-          <p className="mt-3 text-xs font-medium text-action">
+          <p className="mt-3 text-[14px] font-medium text-action">
             {statusMessage}
           </p>
         )}
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="space-y-2">
-            <h3 className="text-xs font-bold text-graphite">
+            <h3 className="text-[14px] font-semibold text-graphite">
               User Stories ({project.userStories.length})
             </h3>
             {project.userStories.length === 0 ? (
-              <p className="text-xs text-graphite">
+              <p className="text-[14px] text-graphite">
                 No user stories generated yet.
               </p>
             ) : (
               project.userStories.map((story) => (
                 <div
                   key={story.id}
-                  className="rounded-xl border border-rule p-3 text-xs"
+                  className="rounded-xl border border-rule p-3 text-[14px]"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-semibold text-action">
@@ -360,7 +358,7 @@ export function ExportShareTab({
                           project.testCases
                         )
                       }
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold ${
                         story.verified
                           ? "bg-confirmed-wash text-confirmed"
                           : "bg-unclear-wash text-unclear"
@@ -373,7 +371,7 @@ export function ExportShareTab({
                   <p className="mt-1 font-medium text-ink">
                     {story.formattedStory}
                   </p>
-                  <ul className="mt-1.5 list-disc pl-4 text-[12px] text-graphite">
+                  <ul className="mt-1.5 list-disc pl-4 text-[13px] text-graphite">
                     {story.acceptanceCriteria.map((ac, i) => (
                       <li key={i}>{ac}</li>
                     ))}
@@ -384,18 +382,18 @@ export function ExportShareTab({
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-xs font-bold text-graphite">
+            <h3 className="text-[14px] font-semibold text-graphite">
               Test Cases ({project.testCases.length})
             </h3>
             {project.testCases.length === 0 ? (
-              <p className="text-xs text-graphite">
+              <p className="text-[14px] text-graphite">
                 No test cases generated yet.
               </p>
             ) : (
               project.testCases.map((tc) => (
                 <div
                   key={tc.id}
-                  className="rounded-xl border border-rule p-3 text-xs"
+                  className="rounded-xl border border-rule p-3 text-[14px]"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-semibold text-action">
@@ -413,7 +411,7 @@ export function ExportShareTab({
                           )
                         )
                       }
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold ${
                         tc.verified
                           ? "bg-confirmed-wash text-confirmed"
                           : "bg-unclear-wash text-unclear"
@@ -426,7 +424,7 @@ export function ExportShareTab({
                   <p className="mt-1 font-medium text-ink">
                     {tc.scenario}
                   </p>
-                  <p className="mt-1 text-[12px] text-graphite">
+                  <p className="mt-1 text-[13px] text-graphite">
                     <strong>Expected:</strong> {tc.expectedResult}
                   </p>
                 </div>

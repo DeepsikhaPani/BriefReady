@@ -50,7 +50,7 @@ export function SaveIndicator({
   }
 
   return (
-    <span className="hidden items-center gap-1.5 px-2 text-[13px] whitespace-nowrap text-graphite lg:inline-flex">
+    <span className="hidden items-center gap-1.5 px-2 text-[14px] whitespace-nowrap text-graphite lg:inline-flex">
       <span
         aria-hidden="true"
         className={cn("h-1.5 w-1.5 rounded-full", tone === "ok" ? "bg-confirmed" : tone === "bad" ? "bg-missing" : "bg-unclear")}

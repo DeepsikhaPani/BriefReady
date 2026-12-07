@@ -4,13 +4,19 @@ import { Suspense, useEffect, useState } from "react";
 import { clientFacingText } from "@/lib/share/client-text";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Check, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCheck, CircleAlert, CircleCheck, Clock, Loader2 } from "lucide-react";
 import { ThemeSwitcher } from "@/components/theme/ThemeProvider";
 import { Wordmark } from "@/components/landing/Wordmark";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { inputClasses } from "@/components/ui/Field";
 import { cn } from "@/lib/cn";
 import type { SharedReviewPayload } from "@/lib/share/store";
+
+type ReviewStep = "answer" | "confirm" | "signoff" | "done";
+
+function scrollBehavior(): ScrollBehavior {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
 
 export default function ClientReviewPage() {
   return (
@@ -46,6 +52,20 @@ function ClientReviewContent() {
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [step, setStep] = useState<ReviewStep>("answer");
+  const [submitted, setSubmitted] = useState<"approved" | "changes_requested" | "saved" | null>(null);
+  const [nameMissing, setNameMissing] = useState(false);
+  const draftKey = `briefready_review_draft_${token}`;
+
+  // Keep unsent answers on this device, so closing the tab doesn't lose them.
+  useEffect(() => {
+    if (!data) return;
+    try {
+      window.localStorage.setItem(draftKey, JSON.stringify({ answers, approvals, notes }));
+    } catch {
+      /* storage blocked: answers live only in this tab */
+    }
+  }, [data, draftKey, answers, approvals, notes]);
 
   useEffect(() => {
     if (!token) return;
@@ -63,6 +83,16 @@ function ClientReviewContent() {
           setAnswers((json as SharedReviewPayload).clientAnswers ?? {});
           setApprovals((json as SharedReviewPayload).clientApprovals ?? {});
           setNotes((json as SharedReviewPayload).clientRequirementNotes ?? {});
+          try {
+            const saved = JSON.parse(window.localStorage.getItem(`briefready_review_draft_${token}`) ?? "null");
+            if (saved && typeof saved === "object") {
+              setAnswers((prev) => ({ ...prev, ...(saved.answers ?? {}) }));
+              setApprovals((prev) => ({ ...prev, ...(saved.approvals ?? {}) }));
+              setNotes((prev) => ({ ...prev, ...(saved.notes ?? {}) }));
+            }
+          } catch {
+            /* ignore a damaged draft */
+          }
           if ((json as SharedReviewPayload).reviewerName) setClientName((json as SharedReviewPayload).reviewerName!);
         }
       } catch {
@@ -81,9 +111,12 @@ function ClientReviewContent() {
   ) => {
     if (!data) return;
     if (!clientName.trim()) {
-      setFeedback("Please add your name before sending, so the team knows who responded.");
+      setNameMissing(true);
+      setStep("signoff");
+      setTimeout(() => document.getElementById("client-name")?.focus(), 50);
       return;
     }
+    setNameMissing(false);
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -108,9 +141,16 @@ function ClientReviewContent() {
       }
       setData(json as SharedReviewPayload);
       setComment("");
-      setFeedback("Saved. Your answers and requests have been sent.");
+      setSubmitted(overallStatus ?? "saved");
+      setStep("done");
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        /* nothing to clear */
+      }
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     } catch {
-      setFeedback("Network error while saving review.");
+      setFeedback("Couldn't reach the server. Check your connection and try again; your answers are still here.");
     } finally {
       setSubmitting(false);
     }
@@ -157,8 +197,25 @@ function ClientReviewContent() {
       : data.status === "changes_requested"
         ? "bg-unclear-wash text-unclear"
         : "bg-sunk text-graphite";
+  const StatusIcon = data.status === "approved" ? CircleCheck : data.status === "changes_requested" ? CircleAlert : Clock;
+  const questions = data.clarificationQuestions;
+  const answeredCount = questions.filter((q) => (answers[q.id] ?? "").trim()).length;
   const reviewedCount = data.requirements.filter((r) => approvals[r.id]).length;
+  const changeCount = data.requirements.filter((r) => approvals[r.id] === "changes_requested").length;
+  const approvedCount = reviewedCount - changeCount;
   const sectionClass = "rounded-xl border border-rule bg-surface p-5 sm:p-7";
+  const steps: Array<{ id: ReviewStep; label: string }> = [
+    ...(questions.length > 0 ? [{ id: "answer" as const, label: "Answer questions" }] : []),
+    { id: "confirm", label: "Confirm the scope" },
+    { id: "signoff", label: "Sign off" },
+  ];
+  const current = step === "answer" && questions.length === 0 ? "confirm" : step;
+  const stepIndex = steps.findIndex((s) => s.id === current);
+  const goStep = (s: ReviewStep) => {
+    setStep(s);
+    setFeedback(null);
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  };
 
   return (
     <div className="min-h-screen bg-paper text-ink">
@@ -181,180 +238,346 @@ function ClientReviewContent() {
           </div>
           <span
             className={cn(
-              "inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold",
+              "inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[14px] font-semibold",
               statusTone,
             )}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+            <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
             {statusLabel}
           </span>
         </div>
 
-        <section aria-labelledby="overview-heading" className={sectionClass}>
-          <h2 id="overview-heading" className="text-[19px] font-semibold text-ink">
-            Project overview
-          </h2>
-          <p className="mt-2 max-w-[65ch] text-[16px] leading-relaxed text-graphite">
-            {data.projectDescription ||
-              data.brief?.projectOverview.value ||
-              "No overview provided."}
-          </p>
-          <label htmlFor="client-name" className="mt-6 block text-[14px] font-medium text-ink">
-            Your name
-          </label>
-          <input
-            id="client-name"
-            type="text"
-            value={clientName}
-            onChange={(e) => setClientName(e.target.value)}
-            autoComplete="name"
-            required
-            maxLength={120}
-            className={cn(inputClasses, "mt-1.5 max-w-xs")}
-          />
-        </section>
-
-        <section aria-labelledby="requirements-heading" className={sectionClass}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="requirements-heading" className="text-[19px] font-semibold text-ink">
-              Requirements
+        {current === "done" ? (
+          <section aria-labelledby="done-heading" className={cn(sectionClass, "text-center")}>
+            <CircleCheck className="mx-auto h-10 w-10 text-confirmed" aria-hidden="true" />
+            <h2 id="done-heading" className="mt-3 text-[24px] font-semibold text-ink">
+              {submitted === "approved"
+                ? `Thanks${clientName.trim() ? `, ${clientName.trim()}` : ""}. You approved the brief.`
+                : submitted === "changes_requested"
+                  ? `Thanks${clientName.trim() ? `, ${clientName.trim()}` : ""}. Your change requests were sent.`
+                  : `Thanks${clientName.trim() ? `, ${clientName.trim()}` : ""}. Your answers were saved.`}
             </h2>
-            <p className="text-[14px] text-graphite tabular-nums">
-              {reviewedCount} of {data.requirements.length} reviewed
+            <p className="mx-auto mt-2 max-w-[52ch] text-[16px] leading-relaxed text-graphite">
+              {submitted === "approved"
+                ? "The team can now plan and quote against this scope. You'll hear from them about next steps."
+                : submitted === "changes_requested"
+                  ? "The team will update the brief and send it back. This link will show the new version."
+                  : "Come back to this link any time to finish. Nothing is final until you sign off."}
             </p>
-          </div>
-          <p className="mt-1 text-[15px] text-graphite">
-            Approve each requirement, or ask for a change if it doesn&apos;t match what you meant.
-          </p>
-          <ul className="mt-5 divide-y divide-rule border-t border-rule">
-            {data.requirements.map((req) => {
-              const decision = approvals[req.id];
-              return (
-                <li key={req.id} className="grid gap-4 py-5 sm:grid-cols-[1fr_auto]">
-                  <div className="min-w-0">
-                    <p className="text-[13px] text-graphite">
-                      {req.category}
-                    </p>
-                    <h3 className="mt-0.5 text-[16px] font-semibold text-ink">{clientFacingText(req.title)}</h3>
-                    <p className="mt-1 text-[15px] text-graphite">{clientFacingText(req.description)}</p>
-                    {req.evidence && (
-                      <blockquote className="mt-3 border-l-2 border-rule-strong pl-3">
-                        <p className="font-serif-display text-[16px] leading-relaxed text-ink">
-                          <mark className={`mark mark-${req.status}`}>{req.evidence}</mark>
-                        </p>
-                        <footer className="mt-1 text-[13px] text-graphite">From your original message</footer>
-                      </blockquote>
-                    )}
-                  </div>
-                  <div role="group" aria-label={`Decision for ${req.title}`} className="flex items-start gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      aria-pressed={decision === "approved"}
-                      onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "approved" }))}
-                      className={cn(
-                        decision === "approved" &&
-                          "border-confirmed/50 bg-confirmed-wash text-confirmed hover:bg-confirmed-wash",
-                      )}
-                    >
-                      {decision === "approved" && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                      Approve
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      aria-pressed={decision === "changes_requested"}
-                      onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "changes_requested" }))}
-                      className={cn(
-                        decision === "changes_requested" &&
-                          "border-unclear/50 bg-unclear-wash text-unclear hover:bg-unclear-wash",
-                      )}
-                    >
-                      Request a change
-                    </Button>
-                  </div>
-                  {decision === "changes_requested" && (
-                    <div className="fade-in sm:col-span-2">
-                      <label htmlFor={`note-${req.id}`} className="block text-[14px] font-medium text-ink">
-                        What should change?
+            <dl className="mx-auto mt-5 grid max-w-md grid-cols-3 gap-2 text-[14px]">
+              <div className="rounded-[var(--radius-control)] bg-sunk p-2.5">
+                <dt className="text-graphite">Answered</dt>
+                <dd className="font-semibold tabular-nums text-ink">
+                  {answeredCount} of {questions.length}
+                </dd>
+              </div>
+              <div className="rounded-[var(--radius-control)] bg-sunk p-2.5">
+                <dt className="text-graphite">Approved</dt>
+                <dd className="font-semibold tabular-nums text-ink">{approvedCount}</dd>
+              </div>
+              <div className="rounded-[var(--radius-control)] bg-sunk p-2.5">
+                <dt className="text-graphite">Changes</dt>
+                <dd className="font-semibold tabular-nums text-ink">{changeCount}</dd>
+              </div>
+            </dl>
+            <Button variant="secondary" className="mt-6" onClick={() => goStep(steps[0].id)}>
+              Edit my responses
+            </Button>
+          </section>
+        ) : (
+          <>
+            <nav aria-label="Review steps">
+              <ol className="grid gap-2" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+                {steps.map((s, i) => {
+                  const done = i < stepIndex;
+                  const active = i === stepIndex;
+                  return (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        onClick={() => goStep(s.id)}
+                        aria-current={active ? "step" : undefined}
+                        className={cn(
+                          "flex w-full items-center gap-2 rounded-[var(--radius-control)] border-t-[3px] pt-2 text-left text-[14px] font-medium sm:text-[15px]",
+                          active ? "border-ink text-ink" : done ? "border-confirmed text-ink" : "border-rule text-graphite hover:text-ink"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold tabular-nums",
+                            done ? "bg-confirmed-wash text-confirmed" : active ? "bg-ink text-paper" : "bg-sunk text-graphite"
+                          )}
+                        >
+                          {done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : i + 1}
+                        </span>
+                        <span className="truncate">{s.label}</span>
+                        {done && <span className="sr-only"> (done)</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+
+            {current === "answer" && (
+              <section aria-labelledby="questions-heading" className={sectionClass}>
+                <p className="max-w-[65ch] text-[16px] leading-relaxed text-graphite">
+                  {data.projectDescription || data.brief?.projectOverview.value || ""}
+                </p>
+                <h2 id="questions-heading" className="mt-6 text-[21px] font-semibold text-ink">
+                  A few questions first
+                </h2>
+                <p className="mt-1 text-[15px] text-graphite">
+                  These weren&apos;t clear from your message. Pick an answer or write your own; short is fine. Skip
+                  any you&apos;re not sure about.
+                </p>
+                <p className="mt-2 text-[14px] font-medium tabular-nums text-ink">
+                  {answeredCount} of {questions.length} answered
+                </p>
+                <ol className="mt-5 space-y-7">
+                  {questions.map((q, idx) => (
+                    <li key={q.id}>
+                      <label htmlFor={`answer-${q.id}`} className="flex gap-3 text-[17px] font-semibold text-ink">
+                        <span className="text-graphite tabular-nums">{idx + 1}.</span>
+                        <span>{clientFacingText(q.question)}</span>
                       </label>
-                      <textarea
-                        id={`note-${req.id}`}
-                        rows={2}
-                        value={notes[req.id] ?? ""}
-                        onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
-                        placeholder="For example: we need four pages, not three"
-                        className={cn(inputClasses, "mt-1.5 min-h-[64px] resize-y py-2.5")}
-                      />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section aria-labelledby="questions-heading" className={sectionClass}>
-          <h2 id="questions-heading" className="text-[19px] font-semibold text-ink">
-            Questions for you
-          </h2>
-          <p className="mt-1 text-[15px] text-graphite">
-            A few things weren&apos;t clear from your message. Short answers are fine.
-          </p>
-          <ol className="mt-5 space-y-6">
-            {data.clarificationQuestions.map((q, idx) => (
-              <li key={q.id}>
-                <label htmlFor={`answer-${q.id}`} className="flex gap-3 text-[16px] font-semibold text-ink">
-                  <span className="text-graphite tabular-nums">{idx + 1}.</span>
-                  <span>{clientFacingText(q.question)}</span>
-                </label>
-                <p className="mt-1 pl-7 text-[14px] text-graphite">{clientFacingText(q.whyItMatters)}</p>
-                <div className="mt-2 pl-7">
-                  <textarea
-                    id={`answer-${q.id}`}
-                    rows={2}
-                    value={answers[q.id] ?? ""}
-                    onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                    placeholder="Your answer"
-                    className={cn(inputClasses, "min-h-[72px] resize-y py-2.5")}
-                  />
+                      <p className="mt-1 pl-7 text-[15px] text-graphite">{clientFacingText(q.whyItMatters)}</p>
+                      <div className="mt-3 pl-7">
+                        {q.answerOptions && q.answerOptions.length > 0 && (
+                          <div className="mb-2.5 flex flex-wrap gap-2" role="group" aria-label="Suggested answers">
+                            {q.answerOptions.map((opt) => {
+                              const picked = (answers[q.id] ?? "") === opt;
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  aria-pressed={picked}
+                                  onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: picked ? "" : opt }))}
+                                  className={cn(
+                                    "rounded-full border px-3 py-1.5 text-[15px] font-medium transition-colors",
+                                    picked ? "border-action bg-action-soft text-action" : "border-rule-strong text-ink hover:bg-sunk"
+                                  )}
+                                >
+                                  {picked && <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}
+                                  {clientFacingText(opt)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <textarea
+                          id={`answer-${q.id}`}
+                          rows={2}
+                          value={answers[q.id] ?? ""}
+                          onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                          placeholder={q.answerOptions?.length ? "Or write your own answer" : "Your answer"}
+                          className={cn(inputClasses, "min-h-[72px] resize-y py-2.5 placeholder:text-graphite")}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-rule pt-5">
+                  <Button onClick={() => goStep("confirm")}>
+                    Next: confirm the scope
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                  <p className="text-[14px] text-graphite">Your answers are kept on this device until you send them.</p>
                 </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+              </section>
+            )}
 
-        <section aria-labelledby="signoff-heading" className={sectionClass}>
-          <h2 id="signoff-heading" className="text-[19px] font-semibold text-ink">
-            Overall review and sign-off
-          </h2>
-          <label htmlFor="review-comment" className="mt-1 block text-[15px] text-graphite">
-            Anything else to add? Scope notes or changes go here.
-          </label>
-          <textarea
-            id="review-comment"
-            rows={3}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            className={cn(inputClasses, "mt-3 min-h-[96px] resize-y py-2.5")}
-          />
-          {feedback && (
-            <p role="status" className="mt-3 text-[14px] font-medium text-ink">
-              {feedback}
-            </p>
-          )}
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Button disabled={submitting} loading={submitting} onClick={() => submitReview("approved")}>
-              Approve the brief
-            </Button>
-            <Button variant="secondary" disabled={submitting} onClick={() => submitReview("changes_requested")}>
-              Request changes
-            </Button>
-            <Button variant="quiet" disabled={submitting} onClick={() => submitReview()}>
-              Save answers only
-            </Button>
-          </div>
-        </section>
+            {current === "confirm" && (
+              <section aria-labelledby="requirements-heading" className={sectionClass}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 id="requirements-heading" className="text-[21px] font-semibold text-ink">
+                      Is this what you asked for?
+                    </h2>
+                    <p className="mt-1 max-w-[60ch] text-[15px] text-graphite">
+                      Approve everything that&apos;s right, then mark only what needs to change.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      setApprovals((prev) =>
+                        Object.fromEntries(
+                          data.requirements.map((r) => [r.id, prev[r.id] === "changes_requested" ? "changes_requested" : "approved"])
+                        )
+                      )
+                    }
+                  >
+                    <CheckCheck className="h-4 w-4" aria-hidden="true" />
+                    Approve all{changeCount > 0 ? " others" : ""}
+                  </Button>
+                </div>
+                <p className="mt-3 text-[14px] font-medium tabular-nums text-ink">
+                  {reviewedCount} of {data.requirements.length} reviewed
+                  {changeCount > 0 && <span className="text-unclear"> · {changeCount} to change</span>}
+                </p>
+                <ul className="mt-4 divide-y divide-rule border-t border-rule">
+                  {data.requirements.map((req) => {
+                    const decision = approvals[req.id];
+                    return (
+                      <li key={req.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto]">
+                        <div className="min-w-0">
+                          <h3 className="text-[16px] font-semibold text-ink">{clientFacingText(req.title)}</h3>
+                          <p className="mt-1 text-[15px] text-graphite">{clientFacingText(req.description)}</p>
+                          {req.evidence && (
+                            <details className="mt-2 text-[14px] text-graphite">
+                              <summary className="cursor-pointer hover:text-ink">What you wrote</summary>
+                              <blockquote className="mt-1.5 border-l-2 border-rule-strong pl-3">
+                                <p className="font-serif-display text-[16px] leading-relaxed text-ink">“{req.evidence}”</p>
+                              </blockquote>
+                            </details>
+                          )}
+                        </div>
+                        <div role="group" aria-label={`Decision for ${req.title}`} className="flex items-start gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-pressed={decision === "approved"}
+                            onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "approved" }))}
+                            className={cn(
+                              decision === "approved" && "border-confirmed/50 bg-confirmed-wash text-confirmed hover:bg-confirmed-wash"
+                            )}
+                          >
+                            {decision === "approved" && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                            Looks right
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-pressed={decision === "changes_requested"}
+                            onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "changes_requested" }))}
+                            className={cn(
+                              decision === "changes_requested" && "border-unclear/50 bg-unclear-wash text-unclear hover:bg-unclear-wash"
+                            )}
+                          >
+                            Needs a change
+                          </Button>
+                        </div>
+                        {decision === "changes_requested" && (
+                          <div className="fade-in sm:col-span-2">
+                            <label htmlFor={`note-${req.id}`} className="block text-[14px] font-medium text-ink">
+                              What should change?
+                            </label>
+                            <textarea
+                              id={`note-${req.id}`}
+                              rows={2}
+                              value={notes[req.id] ?? ""}
+                              onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                              placeholder="For example: we need four pages, not three"
+                              className={cn(inputClasses, "mt-1.5 min-h-[64px] resize-y py-2.5 placeholder:text-graphite")}
+                            />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-rule pt-5">
+                  {questions.length > 0 && (
+                    <Button variant="quiet" onClick={() => goStep("answer")}>
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      Back
+                    </Button>
+                  )}
+                  <Button onClick={() => goStep("signoff")}>
+                    Next: sign off
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                  {reviewedCount < data.requirements.length && (
+                    <p className="text-[14px] text-graphite">
+                      {data.requirements.length - reviewedCount} not reviewed yet. They stay open.
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {current === "signoff" && (
+              <section aria-labelledby="signoff-heading" className={sectionClass}>
+                <h2 id="signoff-heading" className="text-[21px] font-semibold text-ink">
+                  Sign off
+                </h2>
+                <ul className="mt-3 space-y-1.5 text-[15px] text-ink">
+                  <li>
+                    <span className="tabular-nums">{answeredCount}</span> of {questions.length} questions answered
+                  </li>
+                  <li>
+                    <span className="tabular-nums">{approvedCount}</span> requirement{approvedCount === 1 ? "" : "s"} approved
+                    {changeCount > 0 && (
+                      <>
+                        , <span className="font-semibold text-unclear">{changeCount} to change</span>
+                      </>
+                    )}
+                  </li>
+                </ul>
+                <label htmlFor="client-name" className="mt-6 block text-[15px] font-medium text-ink">
+                  Your name <span className="text-graphite">(required)</span>
+                </label>
+                <input
+                  id="client-name"
+                  type="text"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  autoComplete="name"
+                  required
+                  aria-invalid={nameMissing || undefined}
+                  aria-describedby={nameMissing ? "client-name-error" : undefined}
+                  maxLength={120}
+                  className={cn(inputClasses, "mt-1.5 max-w-xs")}
+                />
+                {nameMissing && (
+                  <p id="client-name-error" className="mt-1.5 text-[14px] font-medium text-missing">
+                    Add your name so the team knows who signed off.
+                  </p>
+                )}
+                <label htmlFor="review-comment" className="mt-5 block text-[15px] font-medium text-ink">
+                  Anything else? <span className="font-normal text-graphite">(optional)</span>
+                </label>
+                <textarea
+                  id="review-comment"
+                  rows={3}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Scope notes, deadlines, people to loop in"
+                  className={cn(inputClasses, "mt-1.5 min-h-[96px] resize-y py-2.5 placeholder:text-graphite")}
+                />
+                {feedback && (
+                  <p role="alert" className="mt-3 text-[14px] font-medium text-missing">
+                    {feedback}
+                  </p>
+                )}
+                <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-rule pt-5">
+                  <Button variant="quiet" onClick={() => goStep("confirm")}>
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Back
+                  </Button>
+                  {changeCount > 0 ? (
+                    <Button disabled={submitting} loading={submitting} onClick={() => submitReview("changes_requested")}>
+                      Send {changeCount} change request{changeCount === 1 ? "" : "s"}
+                    </Button>
+                  ) : (
+                    <Button disabled={submitting} loading={submitting} onClick={() => submitReview("approved")}>
+                      Approve the brief
+                    </Button>
+                  )}
+                  {changeCount === 0 && (
+                    <Button variant="secondary" disabled={submitting} onClick={() => submitReview("changes_requested")}>
+                      Request changes instead
+                    </Button>
+                  )}
+                  <Button variant="quiet" disabled={submitting} onClick={() => submitReview()}>
+                    Save answers only
+                  </Button>
+                </div>
+              </section>
+            )}
+          </>
+        )}
       </main>
     </div>
   );

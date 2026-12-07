@@ -38,7 +38,7 @@ export function AccountMenu({ account, onSignOut }: { account: AccountState; onS
     return (
       <Link
         href="/signin?next=/workspace"
-        className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-[13px] font-semibold text-action hover:bg-sunk"
+        className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-[14px] font-semibold text-action hover:bg-sunk"
       >
         <CloudUpload className="h-4 w-4" aria-hidden="true" />
         <span className="hidden sm:inline">Sign in to sync</span>
@@ -72,7 +72,7 @@ export function AccountMenu({ account, onSignOut }: { account: AccountState; onS
         >
           <div className="px-2.5 py-2">
             <p className="truncate text-[14px] font-semibold text-ink">{user.name}</p>
-            <p className="truncate text-[13px] text-graphite">{user.email}</p>
+            <p className="truncate text-[14px] text-graphite">{user.email}</p>
           </div>
           <div className="my-1 border-t border-rule" />
           <Link
