@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 /** The BriefReady wordmark: "Ready" sits on a highlighter stroke. */
 export function Wordmark({
   className = "",
@@ -14,11 +16,15 @@ export function Wordmark({
         inverse ? "text-white" : "text-ink"
       } ${className}`}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      {/* Served resized by next/image (the source PNG is ~280 KB); CSS keeps the same size. */}
+      <Image
         src="/logo.png"
         alt=""
         aria-hidden="true"
+        width={1295}
+        height={837}
+        sizes="64px"
+        priority
         className={`h-[1.15em] w-auto shrink-0 object-contain ${
           inverse ? "brightness-0 invert" : "dark:brightness-0 dark:invert"
         }`}

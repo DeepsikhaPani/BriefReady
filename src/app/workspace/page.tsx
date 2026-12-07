@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_REQUEST_LENGTH } from "@/lib/schemas/analysis";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -235,6 +236,39 @@ export default function WorkspacePage() {
   const account = useAccount();
   const userId = account.status === "signed_in" ? account.user.id : null;
   const sync = useProjectSync({ userId, hydrated, projects, setProjects, onNotice: showFeedback });
+
+  // Right after signing in, open the most recently edited project instead of a blank one.
+  // Synced projects arrive a moment later, so keep watching until one with content shows up.
+  const openRecentRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    if (openRecentRef.current === null) {
+      try {
+        openRecentRef.current = window.sessionStorage.getItem("briefready_open_recent") === "1";
+        window.sessionStorage.removeItem("briefready_open_recent");
+      } catch {
+        openRecentRef.current = false;
+      }
+      if (openRecentRef.current) setTimeout(() => (openRecentRef.current = false), 15_000);
+    }
+    if (!openRecentRef.current) return;
+    const isBlank = (p: WorkspaceProject) => !p.analysis && !p.requestText.trim();
+    const current = projects.find((p) => p.id === activeProjectId);
+    if (current && !isBlank(current)) {
+      openRecentRef.current = false;
+      return;
+    }
+    const recent = projects
+      .filter((p) => !isBlank(p))
+      .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];
+    if (recent) {
+      openRecentRef.current = false;
+      queueMicrotask(() => {
+        setActiveProjectId(recent.id);
+        setSection(recent.analysis ? "summary" : "request");
+      });
+    }
+  }, [hydrated, projects, activeProjectId]);
   const [signingOut, setSigningOut] = useState(false);
   const [nudgeDismissed, setNudgeDismissed] = useState(true);
   useEffect(() => {
@@ -470,6 +504,11 @@ export default function WorkspacePage() {
     if (!hydrated || !autoAnalyze || !activeProject.requestText.trim()) return;
     queueMicrotask(() => {
       setAutoAnalyze(false);
+      if (activeProject.requestText.length > MAX_REQUEST_LENGTH) {
+        // Keep the whole message so nothing is silently dropped; ask for a trim instead.
+        showFeedback("error", `This message is over the ${MAX_REQUEST_LENGTH.toLocaleString()}-character limit. Trim it, then analyze.`);
+        return;
+      }
       void handleAnalyze();
     });
     // handleAnalyze reads the latest project state; it only needs to run once.
@@ -561,6 +600,23 @@ export default function WorkspacePage() {
         );
         showFeedback("success", `Added "${action.title}" as unclear.`);
         return "Requirement added";
+      case "update_requirement": {
+        const existing = analysis?.requirements.find((r) => r.id === action.requirementId);
+        if (!existing) {
+          showFeedback("error", "That requirement no longer exists.");
+          return "Requirement not found";
+        }
+        updateActiveProject((p) =>
+          updateRequirement(
+            p,
+            action.requirementId,
+            { description: action.description, ...(action.title ? { title: action.title } : {}) },
+            "ai_assistant"
+          )
+        );
+        showFeedback("success", `Rewrote "${existing.title}".`);
+        return "Requirement updated";
+      }
       case "open_section":
         go(action.section);
         return `Opened ${SECTION_LABELS[action.section]}`;
@@ -1039,7 +1095,15 @@ export default function WorkspacePage() {
                     <ProjectBriefTab
                       brief={activeProject.editableBrief}
                       analysisMode={analysis.analysisMode}
-                      onChange={(nextBrief) => updateActiveProject((p) => ({ ...p, editableBrief: nextBrief }))}
+                      onChange={(nextBrief) =>
+                        updateActiveProject((p) => {
+                          // The brief's title is the project's name everywhere: project list, exports,
+                          // file names and the client review page.
+                          const nextTitle = nextBrief.projectTitle.value.trim();
+                          const titleChanged = nextTitle && nextTitle !== p.editableBrief?.projectTitle.value.trim();
+                          return { ...p, editableBrief: nextBrief, ...(titleChanged ? { name: nextTitle.slice(0, 200) } : {}) };
+                        })
+                      }
                       onFeedback={showFeedback}
                     />
                   ) : (
@@ -1061,14 +1125,18 @@ export default function WorkspacePage() {
                     onUpdateDevPrep={(userStories: UserStoryItem[], testCases: TestCaseItem[]) =>
                       updateActiveProject((p) => ({ ...p, userStories, testCases }))
                     }
-                    onUpdateShareToken={(token) =>
+                    onUpdateShareToken={(token, ownerKey) =>
                       updateActiveProject((p) => ({
                         ...p,
                         shareToken: token,
+                        shareOwnerKey: ownerKey ?? p.shareOwnerKey,
                         // A new share starts a new round of review.
                         status: p.status === "draft" || p.status === "changes_requested" ? "awaiting_review" : p.status,
                         clientReview: p.clientReview ? { ...p.clientReview, overallChangesHandled: true } : p.clientReview,
                       }))
+                    }
+                    onRevokeShare={() =>
+                      updateActiveProject((p) => ({ ...p, shareToken: undefined, shareOwnerKey: undefined }))
                     }
                     checkingReview={reviewCheck.checking}
                     onCheckReview={() => void syncClientReview(activeProject.id, { manual: true })}

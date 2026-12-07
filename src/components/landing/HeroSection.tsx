@@ -24,7 +24,7 @@ const OUTPUTS = [
   { icon: ListChecks, label: "Evidence-linked requirements" },
   { icon: HelpCircle, label: "Clarification questions" },
   { icon: CheckSquare, label: "Deliverables checklist" },
-  { icon: FileText, label: "15-section SRS export" },
+  { icon: FileText, label: "Project brief and 15-section SRS export" },
 ];
 
 export function HeroSection() {
@@ -139,7 +139,6 @@ export function HeroSection() {
                     submit();
                   }
                 }}
-                maxLength={15000}
                 placeholder="Paste it, or leave blank for a sample"
                 className="max-h-28 resize-none bg-transparent text-[15px] leading-snug text-white [field-sizing:content] placeholder:text-white/55 focus:outline-none"
               />

@@ -136,7 +136,6 @@ export function RequestInput({
           onChange(e.target.value);
         }}
         disabled={isLoading}
-        maxLength={MAX_REQUEST_LENGTH}
         aria-describedby="request-count"
         placeholder="Hi! We need a website for our bakery with a menu and a contact form. Something modern. We need it quickly..."
         className="font-serif-display min-h-[230px] w-full resize-y rounded-lg border border-rule-strong bg-surface p-4 text-[17px] leading-[1.65] text-ink placeholder:text-graphite/70 transition-colors focus:border-action focus:ring-3 focus:ring-action-soft focus:outline-none disabled:opacity-60"
@@ -147,6 +146,11 @@ export function RequestInput({
           <span className={`tabular-nums ${isTooLong ? "font-semibold text-missing" : ""}`}>
             {charCount.toLocaleString()} / {MAX_REQUEST_LENGTH.toLocaleString()} characters
           </span>
+          {isTooLong && (
+            <span role="alert" className="ml-2 text-missing">
+              {(charCount - MAX_REQUEST_LENGTH).toLocaleString()} over the limit. Trim signatures or quoted replies before analyzing.
+            </span>
+          )}
           {trimmedLen > 0 && trimmedLen < MIN_REQUEST_LENGTH && (
             <span className="ml-2 text-unclear">Add at least {MIN_REQUEST_LENGTH} characters.</span>
           )}

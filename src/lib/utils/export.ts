@@ -10,11 +10,23 @@ import {
 
 function formatFieldTag(field: BriefTextField): string {
   if (field.source === "user_edited") return " [User-Edited]";
-  if (field.source === "to_be_confirmed") return " [To be confirmed]";
+  // Don't repeat the marker when the value already says it ("To be confirmed [To be confirmed]").
+  if (field.source === "to_be_confirmed" && !/to be confirmed/i.test(field.value)) return " [To be confirmed]";
   return "";
 }
 
-function formatListSection(items: BriefListItem[], emptyFallback: string): string {
+/** A text field's value, or "To be confirmed" when it was left blank. */
+function fieldValue(field: BriefTextField): string {
+  return field.value.trim() || "To be confirmed";
+}
+
+/** Rows the user added but never filled in are not content. */
+export function nonBlankItems(items: BriefListItem[]): BriefListItem[] {
+  return items.filter((item) => item.text.trim().length > 0);
+}
+
+function formatListSection(allItems: BriefListItem[], emptyFallback: string): string {
+  const items = nonBlankItems(allItems);
   if (items.length === 0) return `- ${emptyFallback}`;
   return items
     .map((item) => {
@@ -30,10 +42,10 @@ function formatListSection(items: BriefListItem[], emptyFallback: string): strin
 }
 
 export function formatBriefMarkdown(brief: EditableProjectBrief): string {
-  return `# ${brief.projectTitle.value}${formatFieldTag(brief.projectTitle)}
+  return `# ${fieldValue(brief.projectTitle)}${formatFieldTag(brief.projectTitle)}
 
 ## Project Overview
-${brief.projectOverview.value}${formatFieldTag(brief.projectOverview)}
+${fieldValue(brief.projectOverview)}${formatFieldTag(brief.projectOverview)}
 
 ## Confirmed Objectives
 ${formatListSection(brief.confirmedObjectives, "To be confirmed")}
@@ -48,13 +60,13 @@ ${formatListSection(brief.confirmedFeatures, "To be confirmed")}
 ${formatListSection(brief.confirmedConstraints, "To be confirmed")}
 
 ## Confirmed Timeline
-${brief.confirmedTimeline.value}${formatFieldTag(brief.confirmedTimeline)}
+${fieldValue(brief.confirmedTimeline)}${formatFieldTag(brief.confirmedTimeline)}
 
 ## Confirmed Responsibilities
 ${formatListSection(brief.confirmedResponsibilities, "To be confirmed")}
 
 ## Acceptance Criteria
-${brief.acceptanceCriteria.value}${formatFieldTag(brief.acceptanceCriteria)}
+${fieldValue(brief.acceptanceCriteria)}${formatFieldTag(brief.acceptanceCriteria)}
 
 ## Open Decisions
 ${formatListSection(brief.openDecisions, "None identified")}

@@ -99,6 +99,14 @@ export function ChangeHistoryTab({
           </form>
         </div>
 
+        {project.versions.length === 1 && (
+          // Each analysis saves a snapshot automatically; say so, so the count isn't a mystery.
+          <p className="mt-4 text-xs text-graphite">
+            Saved so far: &ldquo;{project.versions[0].label}&rdquo; ({new Date(project.versions[0].createdAt).toLocaleString()}),
+            created automatically when the request was analyzed. Save another snapshot to compare changes.
+          </p>
+        )}
+
         {project.versions.length >= 2 && (
           <div className="mt-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">

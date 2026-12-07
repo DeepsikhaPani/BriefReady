@@ -4,6 +4,7 @@ import {
   formatQuestionsText,
 } from "@/lib/utils/export";
 import { WorkspaceProject } from "@/types/project";
+import { projectDisplayName } from "@/lib/projects/display-name";
 
 export type ExportScope =
   | "complete_srs"
@@ -17,7 +18,9 @@ export type ExportFormat = "markdown" | "txt" | "pdf" | "docx";
 
 const MISSING_MARKER = "Not specified in project records — To be confirmed.";
 
-function listOrMissing(items: string[]): string {
+function listOrMissing(allItems: string[]): string {
+  // Blank rows (an "Add item" never filled in) are dropped rather than printed as "- ".
+  const items = allItems.map((item) => item.trim()).filter(Boolean);
   if (items.length === 0) return `- ${MISSING_MARKER}`;
   return items.map((item) => `- ${item}`).join("\n");
 }
@@ -36,7 +39,11 @@ export function generateSRSMarkdown(project: WorkspaceProject): string {
   const security = byClass("Security Requirements");
   const techConstraints = byClass("Technical Constraints");
   const designReqs = byClass("Design Requirements");
-  const businessReqs = byClass("Business Requirements");
+  // Dates and milestones have their own place under Scope; they aren't business rules.
+  const isTimeline = (r: (typeof reqs)[number]) => r.category === "Deadline and milestones";
+  const businessReqs = byClass("Business Requirements").filter((r) => !isTimeline(r));
+  const timelineReqs = reqs.filter(isTimeline);
+  const timelineValue = brief?.confirmedTimeline.value.trim();
   const userReqs = byClass("User Requirements");
 
   const formatReqList = (items: typeof reqs) => {
@@ -57,7 +64,7 @@ export function generateSRSMarkdown(project: WorkspaceProject): string {
   });
 
   return `# SOFTWARE REQUIREMENTS SPECIFICATION (SRS)
-**Project:** ${project.name}
+**Project:** ${projectDisplayName(project)}
 **Status:** ${project.status.replace("_", " ").toUpperCase()}
 **Created:** ${new Date(project.createdAt).toLocaleDateString()}
 **Last Updated:** ${new Date(project.updatedAt).toLocaleDateString()}
@@ -84,7 +91,7 @@ export function generateSRSMarkdown(project: WorkspaceProject): string {
 ---
 
 ## 1. Document Overview
-This Software Requirements Specification documents the approved and extracted requirements for **${project.name}**. Items not backed by verified client evidence are explicitly marked rather than assumed.
+This Software Requirements Specification documents the approved and extracted requirements for **${projectDisplayName(project)}**. Items not backed by verified client evidence are explicitly marked rather than assumed.
 
 ## 2. Project Introduction
 ${brief?.projectOverview.value || analysis?.projectSummary || MISSING_MARKER}
@@ -101,6 +108,15 @@ ${listOrMissing((brief?.confirmedFeatures ?? []).map((f) => f.text))}
 
 ### Design Requirements
 ${formatReqList(designReqs)}
+
+### Timeline & Milestones
+${
+  timelineValue && brief?.confirmedTimeline.isConfirmed
+    ? `- ${timelineValue}`
+    : timelineReqs.length > 0
+    ? formatReqList(timelineReqs)
+    : `- ${MISSING_MARKER}`
+}
 
 ## 5. Stakeholders
 ${listOrMissing((brief?.confirmedResponsibilities ?? []).map((r) => r.text))}
@@ -166,7 +182,7 @@ export function generateExportContent(
     case "complete_srs": {
       const md = generateSRSMarkdown(project);
       return {
-        title: `${project.name} — Software Requirements Specification`,
+        title: `${projectDisplayName(project)} — Software Requirements Specification`,
         markdown: md,
         text: md.replace(/^#+\s*/gm, "").replace(/\*\*/g, ""),
       };
@@ -174,16 +190,16 @@ export function generateExportContent(
     case "complete_brief": {
       const md = brief
         ? formatBriefMarkdown(brief)
-        : `# ${project.name}\n\n${MISSING_MARKER}`;
+        : `# ${projectDisplayName(project)}\n\n${MISSING_MARKER}`;
       return {
-        title: `${project.name} — Project Brief`,
+        title: `${projectDisplayName(project)} — Project Brief`,
         markdown: md,
         text: brief ? formatBriefText(brief) : md,
       };
     }
     case "requirements_only": {
       const reqs = analysis?.requirements ?? [];
-      const md = `# ${project.name} — Requirements\n\n${
+      const md = `# ${projectDisplayName(project)} — Requirements\n\n${
         reqs.length === 0
           ? MISSING_MARKER
           : reqs
@@ -194,14 +210,14 @@ export function generateExportContent(
               .join("\n\n")
       }`;
       return {
-        title: `${project.name} — Requirements`,
+        title: `${projectDisplayName(project)} — Requirements`,
         markdown: md,
         text: md.replace(/^#+\s*/gm, "").replace(/\*\*/g, ""),
       };
     }
     case "clarification_questions": {
       const qs = analysis?.clarificationQuestions ?? [];
-      const md = `# ${project.name} — Clarification Questions\n\n${
+      const md = `# ${projectDisplayName(project)} — Clarification Questions\n\n${
         qs.length === 0
           ? "No clarification questions."
           : qs
@@ -212,14 +228,14 @@ export function generateExportContent(
               .join("\n\n")
       }`;
       return {
-        title: `${project.name} — Clarification Questions`,
+        title: `${projectDisplayName(project)} — Clarification Questions`,
         markdown: md,
         text: formatQuestionsText(qs),
       };
     }
     case "checklist": {
       const tasks = project.checklistTasks;
-      const md = `# ${project.name} — Project Checklist\n\n${
+      const md = `# ${projectDisplayName(project)} — Project Checklist\n\n${
         tasks.length === 0
           ? "No checklist tasks yet."
           : tasks
@@ -230,7 +246,7 @@ export function generateExportContent(
               .join("\n")
       }`;
       return {
-        title: `${project.name} — Checklist`,
+        title: `${projectDisplayName(project)} — Checklist`,
         markdown: md,
         text: md.replace(/^#+\s*/gm, "").replace(/\*\*/g, ""),
       };
@@ -243,9 +259,9 @@ export function generateExportContent(
       const completedTasks = project.checklistTasks.filter(
         (t) => t.completed
       ).length;
-      const md = `# ${project.name} — Project Summary\n\n**Status:** ${project.status}\n**Description:** ${project.description}\n**Requirements:** ${confirmed}/${total} confirmed\n**Checklist:** ${completedTasks}/${project.checklistTasks.length} completed\n**Contradictions:** ${project.contradictions.filter((c) => c.resolutionStatus === "open").length} open\n`;
+      const md = `# ${projectDisplayName(project)} — Project Summary\n\n**Status:** ${project.status}\n**Description:** ${project.description}\n**Requirements:** ${confirmed}/${total} confirmed\n**Checklist:** ${completedTasks}/${project.checklistTasks.length} completed\n**Contradictions:** ${project.contradictions.filter((c) => c.resolutionStatus === "open").length} open\n`;
       return {
-        title: `${project.name} — Summary`,
+        title: `${projectDisplayName(project)} — Summary`,
         markdown: md,
         text: md.replace(/^#+\s*/gm, "").replace(/\*\*/g, ""),
       };

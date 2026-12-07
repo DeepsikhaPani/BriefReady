@@ -167,7 +167,7 @@ export function AdvancedChecklistPanel({
               onClick={handleGenerateAITasks}
               className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-ink hover:bg-action-hover"
             >
-              Generate tasks from confirmed requirements
+              Generate tasks from requirements
             </button>
           </div>
         </div>
@@ -322,13 +322,12 @@ export function AdvancedChecklistPanel({
                             : "bg-action-soft text-action"
                         }`}
                       >
-                        {task.source.replace("_", " ")}
+                        {task.source === "ai_generated"
+                          ? "suggested"
+                          : task.source === "manual"
+                          ? "added by you"
+                          : "from brief"}
                       </span>
-                      {task.relatedRequirementId && (
-                        <span className="font-mono text-[12px] text-graphite">
-                          {task.relatedRequirementId}
-                        </span>
-                      )}
                       {task.dueDate && (
                         <span className="text-[12px] text-graphite">
                           Due: {task.dueDate}
